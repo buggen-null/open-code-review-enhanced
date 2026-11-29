@@ -1,226 +1,76 @@
-<div align="center">
-  <a href="https://open-codereview.ai">
-    <img src="../../imgs/logo-core.svg" alt="OpenCodeReview logo" width="180" />
-  </a>
-  <h1>OpenCodeReview</h1>
-</div>
+# Open Code Review Enhanced · 확장판
 
-<p align="center">
-  <a href="https://trendshift.io/repositories/41087?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-41087" target="_blank" rel="noopener noreferrer">
-    <img src="https://trendshift.io/api/badge/repositories/41087" alt="alibaba%2Fopen-code-review | Trendshift" style="width: 280px; height: 60px;" width="280" height="60" />
-  </a>
-</p>
-<p align="center">
-  <a href="https://trendshift.io/repositories/41087" target="_blank">
-    <img src="https://trendshift.io/api/badge/trendshift/repositories/41087/weekly?language=Go" alt="alibaba%2Fopen-code-review | Trendshift" style="width: 280px; height: 60px;" width="280" height="60" />
-  </a>
-  <a href="https://trendshift.io/repositories/41087" target="_blank">
-    <img src="https://trendshift.io/api/badge/trendshift/repositories/41087/monthly?language=Go" alt="alibaba%2Fopen-code-review | Trendshift" style="width: 280px; height: 60px;" width="280" height="60" />
-  </a>
-</p>
-<p align="center">
-  <a href="https://www.npmjs.com/package/open-code-review-enhanced"><img alt="npm" src="https://img.shields.io/npm/v/open-code-review-enhanced?style=flat-square" /></a>
-  <a href="https://github.com/alibaba/open-code-review/actions/workflows/release.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/alibaba/open-code-review/release.yml?style=flat-square" /></a>
-  <a href="https://github.com/alibaba/open-code-review/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/alibaba/open-code-review?style=flat-square" /></a>
-  <a href="https://deepwiki.com/alibaba/open-code-review"><img alt="Ask DeepWiki" src="https://deepwiki.com/badge.svg" /></a>
-  <a href="https://www.bestpractices.dev/projects/13328"><img alt="OpenSSF Best Practices" src="https://img.shields.io/badge/OpenSSF-Gold-D4AF37?style=flat-square" /></a>
-</p>
-<p align="center">
-  <a href="#supported-platforms"><img alt="Windows" src="https://img.shields.io/badge/Windows-supported-blue.svg" /></a>
-  <a href="#supported-platforms"><img alt="macOS" src="https://img.shields.io/badge/macOS-supported-blue.svg" /></a>
-  <a href="#supported-platforms"><img alt="Linux" src="https://img.shields.io/badge/Linux-supported-blue.svg" /></a>
-  <a href="#supported-agents"><img alt="Claude Code" src="https://img.shields.io/badge/Claude_Code-supported-blueviolet.svg" /></a>
-  <a href="#supported-agents"><img alt="Codex" src="https://img.shields.io/badge/Codex-supported-blueviolet.svg" /></a>
-  <a href="#supported-agents"><img alt="Cursor" src="https://img.shields.io/badge/Cursor-supported-blueviolet.svg" /></a>
-  <a href="#supported-agents"><img alt="Kimi Code" src="https://img.shields.io/badge/Kimi_Code-supported-blueviolet.svg" /></a>
-</p>
-<p align="center">
-  <a href="../../README.md">English</a> | <a href="README.zh-CN.md">简体中文</a> | <a href="README.ja-JP.md">日本語</a> | 한국어 | <a href="README.ru-RU.md">Русский</a>
-</p>
+**AI 코드 리뷰 CLI에 중국어 사용 환경, 웹 작업 관리, 결과 추적 기능을 더합니다.**
 
----
+`open-code-review-enhanced`는 [Alibaba Open Code Review](https://github.com/alibaba/open-code-review)를 기반으로 독립적으로 관리하는 포크입니다. 명령어는 `ocr`입니다. Git diff 리뷰, 전체 파일 검사, 모델 설정, 세션 기록은 상위 프로젝트에서 계승합니다.
 
-## Open Code Review란?
+[![npm](https://img.shields.io/npm/v/open-code-review-enhanced?label=npm&color=2563eb)](https://www.npmjs.com/package/open-code-review-enhanced)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/LICENSE)
 
-Open Code Review는 AI 기반 코드 리뷰 CLI 도구입니다. Alibaba Group의 내부 공식 AI 코드 리뷰 어시스턴트에서 시작했으며, 지난 2년 동안 수만 명의 개발자에게 제공되어 수백만 건의 코드 결함을 찾아냈습니다. 대규모 환경에서 충분히 검증한 뒤 커뮤니티를 위해 오픈 소스 프로젝트로 공개했습니다. 모델 endpoint만 설정하면 바로 사용할 수 있습니다.
+[简体中文](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/README.md) · [日本語](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/i18n/README.ja-JP.md) · [한국어](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/i18n/README.ko-KR.md) · [Русский](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/i18n/README.ru-RU.md)
 
-이 도구는 Git diff를 읽고, 변경 파일을 tool-use 기능을 가진 agent를 통해 설정 가능한 LLM으로 전달한 뒤, 라인 단위 위치 정보가 포함된 구조화된 리뷰 코멘트를 생성합니다. agent는 전체 파일 내용 읽기, 코드베이스 검색, 다른 변경 파일 확인 등을 통해 맥락을 확보하고 표면적인 diff 피드백이 아닌 깊이 있는 리뷰를 수행할 수 있습니다. diff 리뷰 외에도 `ocr scan`은 전체 파일을 리뷰할 수 있어, 익숙하지 않은 코드베이스를 감사하거나 의미 있는 diff가 없는 디렉터리를 검토하는 데 유용합니다.
+## 이 포크에서 확장하고 개선한 내용
 
-자세한 내용은 [공식 웹사이트](https://open-codereview.ai)를 참조하세요.
+모든 기본 기능을 이 포크에서 새로 개발했다는 의미는 아닙니다.
 
-![Highlights](../../imgs/highlights-ko.png)
+| 분야 | 확장 내용 |
+| --- | --- |
+| 중국어 사용 환경 | 뷰어의 중국어／영어 전환, 중국어 CLI 가이드, 선택적으로 사용하는 중국어 리뷰 배경 템플릿. |
+| 웹 리뷰 제출 | 저장소 주소, 저장 경로, 브랜치, 제출자, 추가 프롬프트로 작업 생성. 내부 HTTP Git 주소와 부모 디렉터리 아래 복제 지원. |
+| 작업 관리 | 대기, 실행, 완료, 실패, 취소 상태와 진행률, 소요 시간, 실패 원인 표시. 취소, 삭제, 기존 정보를 채운 재제출 지원. |
+| 결과 연결 | 작업에서 해당 세션으로 이동. 과거 세션에 잘못 연결되는 문제를 수정하고 세션／저장소 삭제 시 관련 작업 정리. |
+| 발견 사항 처리 | 기존 수정됨／무시 표시를 상태별 필터와 개수로 확장. 심각도, 유형, 검색과 결합하고 전체 경로를 확인·복사. |
+| 세션 비교 | 신규, 지속, 사라짐, 재검토되지 않음을 구분. 심각도와 유형에 따른 처리 우선순위 제시. |
+| 보고서 | HTML 외에 Markdown 내보내기 추가. 세션 정보, 문제 위치, 코드 발췌 포함. |
+| Git 작성자 정보 | 작성자 확인과 조회 실패 처리를 개선하고 모델의 중복 작성자 행과 번호 제목 제거. |
+| 배포와 안정성 | Nginx 하위 경로의 링크·작업·진행률 요청, 대형 저장소 목록, 긴 텍스트, 큰 파일의 실패 정보 개선. |
 
-## 벤치마크
+‘사라짐’은 이번 리뷰에서 발견되지 않았다는 뜻이며 사람이 확인해야 합니다. 재검토에 실패한 파일은 수정 완료로 판정하지 않습니다. 표시는 브라우저에 저장되며 필터와 표시 상태가 내보내는 보고서의 문제를 제외하지 않습니다.
 
-> 범용 Agent(Claude Code)와 비교할 때, Open Code Review는 동일한 기반 모델에서 유의미하게 높은 **정밀도(Precision)**와 **F1 점수**를 달성하며, 토큰 소비량은 **약 1/9** 수준이고 리뷰 속도도 더 빠릅니다. 다만 재현율(Recall)은 범용 Agent보다 낮습니다 — 이는 노이즈를 줄이고 정밀도를 우선하는 설계적 트레이드오프입니다.
+## 설치와 설정
 
-실제 코드 리뷰 기반 벤치마크. **50**개 인기 오픈소스 저장소에서 **200**개 실제 Pull Request를 엄선하고, **10**개 프로그래밍 언어를 커버 — 80명 이상의 시니어 엔지니어가 교차 검증(**1,505**개 어노테이션된 결함).
-
-<a href="https://huggingface.co/datasets/Alibaba-Aone/aacr-bench"><img src="https://huggingface.co/favicon.ico" alt="Hugging Face" width="20" height="20" /> Hugging Face에서 AACR-Bench 데이터셋 살펴보기</a>.
-
-| 지표 | 측정 내용 | 중요한 이유 |
-|------|-----------|-------------|
-| **F1** | 정밀도와 재현율의 조화 평균 | 리뷰 품질을 나타내는 최적의 단일 지표 |
-| **정밀도 (Precision)** | 보고된 이슈 중 실제 결함 비율 | 높을수록 확인할 오탐이 적음 |
-| **재현율 (Recall)** | 실제 결함 중 발견된 비율 | 높을수록 놓치는 이슈가 적음 |
-| **평균 시간 (Avg Time)** | 리뷰당 실제 소요 시간 | CI 파이프라인 대기 시간에 영향 |
-| **평균 토큰 (Avg Token)** | 리뷰당 총 토큰 소비량 | API 비용에 직접 영향 |
-
-![Benchmark](../../imgs/benchmark-ko.png)
-
-## 왜 Open Code Review인가?
-
-### 범용 Agent의 문제
-
-Claude Code Skills 같은 범용 agent로 코드 리뷰를 해봤다면 다음 문제를 경험했을 수 있습니다.
-
-- **불완전한 커버리지**: 큰 changeset에서는 일부 파일만 선택적으로 리뷰하고 중요한 파일을 놓치기 쉽습니다.
-- **위치 드리프트**: 지적된 문제가 실제 코드 위치와 맞지 않거나 라인 번호와 파일 참조가 어긋나는 일이 자주 발생합니다.
-- **불안정한 품질**: 자연어 기반 Skill은 디버깅이 어렵고, 작은 prompt 변화에도 리뷰 품질이 크게 흔들릴 수 있습니다.
-
-근본 원인은 순수 언어 중심 아키텍처가 리뷰 프로세스에 강한 제약을 제공하지 못한다는 점입니다.
-
-### 핵심 설계: 결정적 엔지니어링과 Agent의 하이브리드
-
-Open Code Review의 핵심 철학은 결정적 엔지니어링과 agent를 결합해 각자가 가장 잘하는 일을 맡기는 것입니다.
-
-**결정적 엔지니어링: 강한 제약**
-
-반드시 정확해야 하는 리뷰 단계는 언어 모델이 아니라 엔지니어링 로직이 보장합니다.
-
-- **정확한 파일 선택**: 어떤 파일을 리뷰하고 어떤 파일을 필터링할지 결정해 중요한 변경이 누락되지 않도록 합니다.
-- **스마트 파일 번들링**: 관련 파일을 하나의 리뷰 단위로 묶습니다. 예를 들어 `message_en.properties`와 `message_zh.properties`를 함께 묶습니다. 각 번들은 독립된 context를 가진 sub-agent로 실행되며, 대규모 changeset에서도 안정적인 divide-and-conquer 전략과 동시 리뷰를 지원합니다.
-- **세밀한 rule 매칭**: 각 파일의 특성에 맞는 리뷰 rule을 매칭해 모델의 주의를 집중시키고 정보 노이즈를 줄입니다. 순수 자연어 기반 rule 안내보다 template engine 기반 rule 매칭이 더 안정적이고 예측 가능합니다.
-- **외부 위치 지정 및 reflection 모듈**: 독립적인 comment positioning과 comment reflection 모듈이 AI 피드백의 위치 정확도와 내용 정확도를 체계적으로 개선합니다.
-
-**Agent: 동적 의사결정**
-
-agent의 강점은 동적 판단과 동적 context 검색이 중요한 지점에 집중됩니다.
-
-- **시나리오 최적화 prompt**: 코드 리뷰에 깊이 최적화된 prompt template으로 효과를 높이고 token 사용량을 줄입니다.
-- **시나리오 최적화 toolset**: 대규모 production 데이터의 tool-call trace를 분석해 도출했습니다. 호출 빈도 분포, tool별 반복률, 신규 tool이 전체 call chain에 미치는 영향 등을 반영해 범용 agent toolkit보다 코드 리뷰에 더 안정적이고 예측 가능한 전용 toolset을 제공합니다.
-
-## 사용 방법
-
-### 사전 요구 사항
-
-- **Git >= 2.41** — Open Code Review는 diff 생성, 코드 검색, 저장소 작업에 Git을 사용합니다.
-
-### CLI
-
-#### 설치
+Node.js ≥ 14, Git ≥ 2.41이 필요합니다. Windows, macOS, Linux의 x64／ARM64를 지원합니다.
 
 ```bash
-npm install -g open-code-review-enhanced
+npm install -g open-code-review-enhanced@latest
+ocr --version
+ocr config provider
+ocr config model
+ocr llm test
 ```
 
-설치 후 `ocr` 명령을 전역에서 사용할 수 있습니다.
+서비스 제공자, API key, 모델을 설정하세요. 다른 전역 패키지가 `ocr` 명령을 제공하면 충돌을 먼저 해결하세요. 정식 채널 `latest`는 `1.1.42`이며 테스트 채널 `test`는 별도로 유지됩니다.
 
-#### 기본 제공 리뷰 프롬프트
+## 리뷰와 웹 작업 공간
 
-npm 패키지에는 선택적으로 사용할 수 있는 중국어 리뷰 배경 프롬프트가 포함되어 있습니다. `--default-prompt`를 지정하면 경로를 조회하지 않고 바로 활성화할 수 있습니다.
-
-```bash
-ocr review --default-prompt
-```
-
-`--background`로 이번 작업의 컨텍스트를 추가할 수 있습니다. 기존의 `--background-file "$(ocr background-path)"` 형식도 계속 지원됩니다.
-
-기타 설치 방법(설치 스크립트, GitHub Release binary, 소스 빌드)은 [설치 가이드](https://open-codereview.ai/docs/installation)를 참조하세요.
-
-#### Quick Start
-
-**1. LLM 설정**
-
-코드 리뷰 전에 LLM 설정이 필요합니다. [위임 모드](https://open-codereview.ai/docs/delegate)를 사용하는 경우에는 불필요합니다.
+Git 저장소 안에서 실행하세요. 브랜치, 경로, 세션 ID는 실제 값으로 바꾸세요.
 
 ```bash
-ocr config provider          # built-in provider 선택 또는 custom provider 추가
-ocr config model             # 활성 provider의 model 선택
-```
-
-![Provider setup](../../imgs/providers.jpg)
-
-대화형 UI가 provider 선택, API key 입력, model 설정을 안내하며, 완료 후 자동으로 연결 테스트를 수행합니다.
-
-CLI 설정, 환경 변수, 커스텀 provider 등 고급 설정은 [설정 가이드](https://open-codereview.ai/docs/configuration)를 참조하세요.
-
-**2. 리뷰 실행**
-
-```bash
-cd your-project
-
-# Workspace mode: staged, unstaged, untracked 변경을 모두 리뷰
+ocr review --preview
 ocr review
-
-# 브랜치 범위 — main에서 분기된 이후 feature-branch의 변경 사항을 리뷰합니다 (머지베이스 모드)
+ocr review --default-prompt --background "Check authentication and error handling"
 ocr review --from main --to feature-branch
+ocr scan --path src
+ocr viewer --addr 127.0.0.1:5483
+```
 
-# 단일 commit
-ocr review --commit abc123
+[http://127.0.0.1:5483](http://127.0.0.1:5483)에서 작업을 제출하고 진행 상황과 결과를 확인합니다. 중국어 배경 템플릿은 `--default-prompt`로 명시적으로 활성화합니다. `ocr background-path`와 `--background-file`로 지정할 수도 있지만 두 옵션은 함께 사용할 수 없습니다. 둘 다 지정하지 않으면 확장판 배경 템플릿은 자동 적용되지 않습니다.
 
-# 중단된 range 또는 단일 commit review 재개
+```bash
 ocr session list
-ocr review --from main --to feature-branch --resume <session-id>
-
-# 전체 파일 스캔 — diff 대신 파일 전체를 리뷰 (git 이력 불필요)
-ocr scan                          # 전체 repository 스캔
-ocr scan --path internal/agent    # 디렉터리 또는 특정 파일 스캔
-ocr scan --resume <session-id>   # 중단된 전체 파일 스캔 재개
-
-# 결과를 파일로 저장 (AI 호스트 에이전트 권장)
-ocr review --format json --output result.json
-
-# 위임 모드 — AI 코딩 에이전트가 직접 리뷰 수행
-# OCR은 파일 선택과 규칙 해석만 담당; LLM 설정 불필요
-ocr delegate preview
-ocr delegate rule src/main.go src/handler.go
+ocr session compare <before-session-id> <after-session-id>
+ocr session export --format md -o review.md
+ocr session export --format html -o review.html
 ```
 
-## Documentation
+내보낼 ID를 생략하면 현재 저장소의 최신 세션을 사용합니다. 웹에서도 비교, 내보내기, 삭제가 가능합니다.
 
-전체 문서는 **[open-codereview.ai/docs](https://open-codereview.ai/docs)** 에서 확인할 수 있습니다:
+## 문서와 상위 프로젝트
 
-- [빠른 시작](https://open-codereview.ai/docs/quickstart) — 설치하고 첫 리뷰 실행하기
-- [설치](https://open-codereview.ai/docs/installation) — 모든 플랫폼 및 패키지 매니저
-- [CLI 레퍼런스](https://open-codereview.ai/docs/cli-reference) — 모든 명령어와 플래그
-- [리뷰 규칙](https://open-codereview.ai/docs/review-rules) — 리뷰 규칙 커스터마이징, 경로 필터링 및 타겟팅
-- [설정](https://open-codereview.ai/docs/configuration) — 설정 키와 환경 변수
-- [MCP 서버](https://open-codereview.ai/docs/mcp) — 외부 도구로 리뷰 에이전트 확장
-- 코딩 에이전트 연동 — 사용하는 플랫폼 선택
-  - [Claude Code](../../plugins/open-code-review/README.md#claude-code) — 리뷰 슬래시 명령이 포함된 플러그인 설치
-  - [Codex](../../plugins/open-code-review/README.md#codex) — 호출 가능한 리뷰 스킬이 포함된 플러그인 설치
-  - [Cursor](../../plugins/open-code-review/README.md#cursor) — 이식 가능한 리뷰 스킬이 포함된 플러그인 설치
-  - [Kimi Code](../../plugins/open-code-review/README.md#kimi-code) — 리뷰 슬래시 명령과 스킬이 포함된 플러그인 설치
-  - [OpenCode](../../plugins/open-code-review/opencode/README.md) — 네이티브 리뷰 도구와 슬래시 명령 설치
-  - [QCA Forward](../../plugins/open-code-review/qca/README.md) — QCA 호스트 모델과 게시 가능한 템플릿으로 위임 모드 실행
-  - [Skill 호환 에이전트](https://open-codereview.ai/docs/agent-skill) — 이식 가능한 에이전트 스킬 설치
-- 리뷰 실행 모드 — 연동 후 리뷰를 수행할 LLM 선택
-  - [기본 모드(OCR 관리)](https://open-codereview.ai/docs/configuration) — OCR이 설정된 LLM을 사용해 리뷰 수행
-  - [위임 모드](https://open-codereview.ai/docs/delegate) — 코딩 에이전트가 자체 LLM을 사용해 리뷰 수행; OCR API 키 불필요
-- [CI/CD 연동](https://open-codereview.ai/docs/cicd) — GitHub Actions, GitLab CI, GitFlic CI, Gerrit 통합
-- [세션 뷰어](https://open-codereview.ai/docs/viewer) — 브라우저에서 리뷰 세션 탐색 및 재생, 코멘트를 수정됨/무시됨으로 표시하고 숨길 수 있습니다
-- [텔레메트리](https://open-codereview.ai/docs/telemetry) — 관측성을 위한 OpenTelemetry 통합
-- [FAQ](https://open-codereview.ai/docs/faq) — 자주 묻는 질문과 문제 해결
+- [중국어 CLI 가이드](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/cli-usage.zh-CN.md)
+- [뷰어 확장 설명（중국어）](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/viewer-enhancements.zh-CN.md)
+- [1.1.42 릴리스 노트](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/release-notes-1.1.42.md)：패키지 소개, 확장 설명, 링크를 갱신합니다. 리뷰 기능은 1.1.41과 같습니다.
+- [소스](https://github.com/buggen-null/open-code-review-enhanced/tree/v1.1.42) · [릴리스](https://github.com/buggen-null/open-code-review-enhanced/releases) · [문제 보고](https://github.com/buggen-null/open-code-review-enhanced/issues)
+- [상위 문서](https://open-codereview.ai/docs)：정확한 인자는 현재 `ocr --help`를 확인하세요.
 
-## Contributing
-
-이 프로젝트는 기여해 주신 모든 분들 덕분에 존재합니다. 개발 환경 설정, coding guideline, pull request 제출 방법은 [CONTRIBUTING.ko-KR.md](CONTRIBUTING.ko-KR.md)를 참고하세요.
-
-<a href="https://github.com/alibaba/open-code-review/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=alibaba/open-code-review" />
-</a>
-
-## License
-
-[Apache-2.0](../../LICENSE) Copyright 2026 Alibaba
-
-## 버전 1.1.10-test
-
-뷰어에 발견 항목 마크 필터를 추가하고 Git 작성자 표시를 개선했으며 중복된 발견 번호 제목을 제거합니다.
-
-[1.1.10-test](https://github.com/Jaye-Tao/open-code-review-enhanced/blob/v1.1.10-test/docs/release-notes-1.1.10-test.md)
-
-```sh
-npm install -g open-code-review-enhanced@1.1.10-test
-```
+[Apache-2.0](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/LICENSE)에 따라 상위 저작권 및 라이선스 고지를 유지합니다. 상위 프로젝트의 벤치마크, 순위, 인증은 이 포크의 독립적인 평가 결과가 아닙니다. AI 제안은 실제 코드와 업무 요구에 맞게 검토하세요.

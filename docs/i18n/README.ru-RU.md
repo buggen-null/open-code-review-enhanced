@@ -1,226 +1,76 @@
-<div align="center">
-  <a href="https://open-codereview.ai">
-    <img src="../../imgs/logo-core.svg" alt="OpenCodeReview logo" width="180" />
-  </a>
-  <h1>OpenCodeReview</h1>
-</div>
+# Open Code Review Enhanced · Расширенная версия
 
-<p align="center">
-  <a href="https://trendshift.io/repositories/41087?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-41087" target="_blank" rel="noopener noreferrer">
-    <img src="https://trendshift.io/api/badge/repositories/41087" alt="alibaba%2Fopen-code-review | Trendshift" style="width: 280px; height: 60px;" width="280" height="60" />
-  </a>
-</p>
-<p align="center">
-  <a href="https://trendshift.io/repositories/41087" target="_blank">
-    <img src="https://trendshift.io/api/badge/trendshift/repositories/41087/weekly?language=Go" alt="alibaba%2Fopen-code-review | Trendshift" style="width: 280px; height: 60px;" width="280" height="60" />
-  </a>
-  <a href="https://trendshift.io/repositories/41087" target="_blank">
-    <img src="https://trendshift.io/api/badge/trendshift/repositories/41087/monthly?language=Go" alt="alibaba%2Fopen-code-review | Trendshift" style="width: 280px; height: 60px;" width="280" height="60" />
-  </a>
-</p>
-<p align="center">
-  <a href="https://www.npmjs.com/package/open-code-review-enhanced"><img alt="npm" src="https://img.shields.io/npm/v/open-code-review-enhanced?style=flat-square" /></a>
-  <a href="https://github.com/alibaba/open-code-review/actions/workflows/release.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/alibaba/open-code-review/release.yml?style=flat-square" /></a>
-  <a href="https://github.com/alibaba/open-code-review/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/alibaba/open-code-review?style=flat-square" /></a>
-  <a href="https://deepwiki.com/alibaba/open-code-review"><img alt="Ask DeepWiki" src="https://deepwiki.com/badge.svg" /></a>
-  <a href="https://www.bestpractices.dev/projects/13328"><img alt="OpenSSF Best Practices" src="https://img.shields.io/badge/OpenSSF-Gold-D4AF37?style=flat-square" /></a>
-</p>
-<p align="center">
-  <a href="#supported-platforms"><img alt="Windows" src="https://img.shields.io/badge/Windows-supported-blue.svg" /></a>
-  <a href="#supported-platforms"><img alt="macOS" src="https://img.shields.io/badge/macOS-supported-blue.svg" /></a>
-  <a href="#supported-platforms"><img alt="Linux" src="https://img.shields.io/badge/Linux-supported-blue.svg" /></a>
-  <a href="#supported-agents"><img alt="Claude Code" src="https://img.shields.io/badge/Claude_Code-supported-blueviolet.svg" /></a>
-  <a href="#supported-agents"><img alt="Codex" src="https://img.shields.io/badge/Codex-supported-blueviolet.svg" /></a>
-  <a href="#supported-agents"><img alt="Cursor" src="https://img.shields.io/badge/Cursor-supported-blueviolet.svg" /></a>
-  <a href="#supported-agents"><img alt="Kimi Code" src="https://img.shields.io/badge/Kimi_Code-supported-blueviolet.svg" /></a>
-</p>
-<p align="center">
-  <a href="../../README.md">English</a> | <a href="README.zh-CN.md">简体中文</a> | <a href="README.ja-JP.md">日本語</a> | <a href="README.ko-KR.md">한국어</a> | Русский
-</p>
+**AI CLI для ревью кода с китайским интерфейсом, управлением задачами в браузере и отслеживанием результатов.**
 
----
+`open-code-review-enhanced` — независимо поддерживаемый форк [Alibaba Open Code Review](https://github.com/alibaba/open-code-review). Команда после установки — `ocr`. Проверка Git diff, сканирование целых файлов, настройка моделей и запись сессий унаследованы от исходного проекта.
 
-## Что такое Open Code Review?
+[![npm](https://img.shields.io/npm/v/open-code-review-enhanced?label=npm&color=2563eb)](https://www.npmjs.com/package/open-code-review-enhanced)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/LICENSE)
 
-Open Code Review — это CLI-инструмент для код-ревью на основе ИИ. Он появился как внутренний официальный ИИ-ассистент код-ревью Alibaba Group: за последние два года им воспользовались десятки тысяч разработчиков, и он выявил миллионы дефектов в коде. После тщательной проверки в огромных масштабах мы превратили его в open-source-проект для сообщества. Чтобы начать работу, достаточно настроить эндпоинт модели.
+[简体中文](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/README.md) · [日本語](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/i18n/README.ja-JP.md) · [한국어](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/i18n/README.ko-KR.md) · [Русский](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/i18n/README.ru-RU.md)
 
-Инструмент читает git-диффы, отправляет изменённые файлы настраиваемой LLM через агента с поддержкой вызова инструментов (tool use) и генерирует структурированные ревью-комментарии с точностью до строки. Агент может читать полное содержимое файлов, искать по кодовой базе, заглядывать в другие изменённые файлы за контекстом и выполнять глубокое ревью — а не только давать поверхностные замечания по диффу. Помимо ревью диффов, `ocr scan` позволяет проверять файлы целиком — удобно для аудита незнакомой кодовой базы или каталогов без значимого диффа.
+## Что расширено и улучшено
 
-Подробнее на [официальном сайте](https://open-codereview.ai).
+Не все базовые возможности в этой таблице созданы с нуля в данном форке.
 
-![Highlights](../../imgs/highlights-ru.png)
+| Область | Изменения |
+| --- | --- |
+| Китайский интерфейс | Переключение китайского и английского в просмотрщике, китайское руководство CLI и необязательный китайский шаблон контекста ревью. |
+| Запуск из браузера | URL репозитория, каталог, ветки, автор заявки и дополнительный промпт. Поддержка внутренних HTTP Git URL и клонирования в дочерний каталог. |
+| Управление задачами | Очередь, выполнение, завершение, ошибка и отмена; прогресс, длительность и причина ошибки. Отмена, удаление и повторная отправка с заполненными исходными данными. |
+| Связь с результатами | Переход от задачи к её сессии, исправление ошибочной привязки к старой сессии, очистка связанных задач при удалении сессии или репозитория. |
+| Работа с замечаниями | Фильтры и счётчики для существующих отметок «исправлено» и «игнорировать», сочетание с важностью, типом и поиском; просмотр и копирование полного пути. |
+| Сравнение сессий | Новые, сохраняющиеся, исчезнувшие и не проверенные повторно замечания; приоритет обработки по важности и типу. |
+| Отчёты | Экспорт Markdown в дополнение к HTML: сведения о сессии, позиции замечаний и фрагменты кода. |
+| Авторство Git | Улучшены определение автора и обработка недоступных данных Git; удаляются дублирующие строки авторства и заголовки с номерами от модели. |
+| Развёртывание и стабильность | Исправлены ссылки, действия и прогресс за Nginx с префиксом пути; улучшены загрузка крупных списков, длинные строки и сообщения об ошибках проверки больших файлов. |
 
-## Бенчмарк
+«Исчезнувшее» означает, что замечание не обнаружено в текущем ревью; исправление требует подтверждения человеком. Ошибка повторной проверки файла не означает, что он исправлен. Отметки хранятся в браузере. Фильтры и отметки не исключают замечания из экспортируемого отчёта.
 
-> По сравнению с агентами общего назначения (Claude Code), Open Code Review при той же базовой модели достигает значительно более высоких показателей **Precision** и **F1**, потребляя лишь **~1/9 токенов** и выполняя ревью быстрее. При этом показатель Recall ниже, чем у агентов общего назначения — это осознанный компромисс в пользу точности и минимального шума.
+## Установка и настройка
 
-Бенчмарк собран на основе реальных код-ревью и включает **50** популярных open-source-репозиториев, **200** реальных пул-реквестов и **10** языков программирования. Разметку из **1 505** дефектов перекрёстно проверили более 80 ведущих инженеров.
-
-<a href="https://huggingface.co/datasets/Alibaba-Aone/aacr-bench"><img src="https://huggingface.co/favicon.ico" alt="Hugging Face" width="20" height="20" /> Открыть датасет AACR-Bench на Hugging Face</a>.
-
-| Метрика | Что измеряет | Почему важна |
-|---------|-------------|--------------|
-| **F1** | Гармоническое среднее precision и recall | Лучший единый показатель качества ревью |
-| **Precision** | Доля найденных проблем, являющихся реальными дефектами | Выше = меньше ложных срабатываний |
-| **Recall** | Доля реальных дефектов, которые были найдены | Выше = меньше пропущенных проблем |
-| **Avg Time** | Время выполнения одного ревью | Влияет на задержки в CI-пайплайне |
-| **Avg Token** | Суммарное потребление токенов за ревью | Прямо влияет на стоимость API |
-
-![Benchmark](../../imgs/benchmark-ru.png)
-
-## Почему Open Code Review?
-
-### Проблема агентов общего назначения
-
-Если вы использовали для код-ревью агентов общего назначения, например Claude Code со Skills, вы наверняка сталкивались с такими проблемами:
-
-- **Неполное покрытие** — на крупных ченджсетах агенты склонны «срезать углы»: выборочно проверяют часть файлов и пропускают остальные.
-- **Дрейф позиций** — найденные проблемы часто не совпадают с реальным местом в коде: номера строк и ссылки на файлы «уезжают» от цели.
-- **Нестабильное качество** — Skills, управляемые естественным языком, трудно отлаживать, и качество ревью заметно колеблется при небольших изменениях промпта.
-
-Первопричина: чисто языковая архитектура не накладывает жёстких ограничений на процесс ревью.
-
-### Ключевая идея: детерминированная инженерия × агент
-
-Ключевая философия Open Code Review — сочетать детерминированную инженерию и агента так, чтобы каждый занимался тем, что у него получается лучше всего.
-
-**Детерминированная инженерия — жёсткие гарантии**
-
-Для тех шагов ревью, где *нельзя ошибаться*, корректность гарантирует инженерная логика, а не языковая модель:
-
-- **Точный отбор файлов** — точно определяет, какие файлы нуждаются в ревью, а какие следует отфильтровать, гарантируя, что ни одно важное изменение не будет упущено.
-- **Группировка связанных файлов** — объединяет связанные файлы в одну единицу ревью (например, `message_en.properties` и `message_zh.properties`). Каждая группа обрабатывается отдельным субагентом в изолированном контексте. Подход «разделяй и властвуй» сохраняет стабильность при очень больших изменениях и позволяет выполнять ревью параллельно.
-- **Точное сопоставление правил** — подбирает правила ревью с учётом особенностей каждого файла, удерживая внимание модели на задаче и устраняя лишний информационный шум. Сопоставление по шаблонам работает стабильнее и предсказуемее, чем управление правилами только на естественном языке.
-- **Внешние модули позиционирования и рефлексии** — независимые модули позиционирования комментариев и рефлексии над комментариями системно повышают точность как расположения, так и содержания замечаний ИИ.
-
-**Агент — динамические решения**
-
-Сильные стороны агента сосредоточены там, где они важнее всего, — в динамических решениях и динамическом доборе контекста:
-
-- **Промпты, заточенные под сценарий** — шаблоны промптов, глубоко оптимизированные под код-ревью: выше качество при меньшем расходе токенов.
-- **Специализированный набор инструментов** — создан на основе анализа вызовов инструментов в реальных проектах: частоты вызовов, доли повторных обращений к каждому инструменту и влияния новых инструментов на всю цепочку. Такой набор работает при код-ревью стабильнее и предсказуемее, чем универсальные инструменты агента.
-
-## Как использовать
-
-### Предварительные требования
-
-- **Git >= 2.41** — Open Code Review использует Git для генерации diff, поиска по коду и операций с репозиторием.
-
-### CLI
-
-#### Установка
+Требуются Node.js ≥ 14 и Git ≥ 2.41. Доступны пакеты для Windows, macOS и Linux на x64／ARM64.
 
 ```bash
-npm install -g open-code-review-enhanced
+npm install -g open-code-review-enhanced@latest
+ocr --version
+ocr config provider
+ocr config model
+ocr llm test
 ```
 
-После установки команда `ocr` доступна глобально.
+Настройте провайдера, API key и модель. Если другой глобальный пакет предоставляет команду `ocr`, устраните конфликт. Стабильная версия в `latest` — `1.1.42`; тестовый канал `test` ведётся отдельно.
 
-#### Встроенный промпт ревью
+## Ревью и веб-интерфейс
 
-npm-пакет содержит необязательный китайский контекстный промпт для ревью. Укажите `--default-prompt`, чтобы включить его напрямую без получения пути к файлу.
-
-```bash
-ocr review --default-prompt
-```
-
-С помощью `--background` можно добавить контекст текущей задачи. Прежний вариант `--background-file "$(ocr background-path)"` также поддерживается.
-
-Другие способы установки (скрипт установки, бинарный файл из GitHub Release, сборка из исходников) описаны в [руководстве по установке](https://open-codereview.ai/docs/installation).
-
-#### Быстрый старт
-
-**1. Настройте LLM**
-
-Перед запуском ревью необходимо настроить LLM, если только вы не используете [режим делегирования](https://open-codereview.ai/docs/delegate).
+Запускайте команды в Git-репозитории. Подставьте реальные имена веток, пути и ID сессий.
 
 ```bash
-ocr config provider          # Выбрать встроенного провайдера или добавить пользовательский
-ocr config model             # Выбрать модель для активного провайдера
-```
-
-![Provider setup](../../imgs/providers.jpg)
-
-Интерактивный UI проведёт вас через выбор провайдера, ввод API-ключа и настройку модели, после чего автоматически проверит подключение.
-
-Настройка через CLI, переменные окружения, пользовательские провайдеры и другие расширенные параметры описаны в [руководстве по конфигурации](https://open-codereview.ai/docs/configuration).
-
-**2. Запустите ревью**
-
-```bash
-cd your-project
-
-# Режим рабочей копии — ревью всех staged, unstaged и untracked изменений
+ocr review --preview
 ocr review
-
-# Диапазон веток — просматривает изменения feature-branch с момента её отделения от main (режим merge-base)
+ocr review --default-prompt --background "Check authentication and error handling"
 ocr review --from main --to feature-branch
+ocr scan --path src
+ocr viewer --addr 127.0.0.1:5483
+```
 
-# Один коммит
-ocr review --commit abc123
+Откройте [http://127.0.0.1:5483](http://127.0.0.1:5483) для создания задач и просмотра прогресса и результатов. Китайский шаблон контекста включается явно через `--default-prompt`. Можно также получить путь через `ocr background-path` и передать его в `--background-file`, но эти параметры нельзя использовать вместе. Без обоих параметров шаблон форка не применяется автоматически.
 
-# Возобновить прерванное ревью диапазона или одного коммита
+```bash
 ocr session list
-ocr review --from main --to feature-branch --resume <session-id>
-
-# Полнофайловое сканирование — ревью целых файлов вместо диффа (история git не нужна)
-ocr scan                          # сканировать весь репозиторий
-ocr scan --path internal/agent    # сканировать каталог или конкретные файлы
-ocr scan --resume <session-id>   # возобновить прерванное полнофайловое сканирование
-
-# Сохранить результаты в файл (рекомендуется для хост-агентов ИИ)
-ocr review --format json --output result.json
-
-# Режим делегирования — ИИ-агент сам выполняет ревью
-# OCR отвечает за выбор файлов и разрешение правил; настройка LLM не требуется
-ocr delegate preview
-ocr delegate rule src/main.go src/handler.go
+ocr session compare <before-session-id> <after-session-id>
+ocr session export --format md -o review.md
+ocr session export --format html -o review.html
 ```
 
-## Документация
+Без ID экспортируется последняя сессия текущего репозитория. Сравнение, экспорт и удаление доступны также в браузере.
 
-Полная документация доступна на **[open-codereview.ai/docs](https://open-codereview.ai/docs)**:
+## Документация и исходный проект
 
-- [Быстрый старт](https://open-codereview.ai/docs/quickstart) — установка и запуск первого ревью
-- [Установка](https://open-codereview.ai/docs/installation) — все платформы и менеджеры пакетов
-- [Справочник CLI](https://open-codereview.ai/docs/cli-reference) — все команды и флаги
-- [Правила ревью](https://open-codereview.ai/docs/review-rules) — кастомизация правил ревью, фильтрация и таргетинг по путям
-- [Конфигурация](https://open-codereview.ai/docs/configuration) — ключи конфигурации и переменные окружения
-- [MCP-сервер](https://open-codereview.ai/docs/mcp) — расширение агента ревью внешними инструментами
-- Интеграции с кодинг-агентами — выберите используемую платформу
-  - [Claude Code](../../plugins/open-code-review/README.md#claude-code) — установка плагина со slash-командами для ревью
-  - [Codex](../../plugins/open-code-review/README.md#codex) — установка плагина с вызываемыми навыками ревью
-  - [Cursor](../../plugins/open-code-review/README.md#cursor) — установка плагина с переносимыми навыками ревью
-  - [Kimi Code](../../plugins/open-code-review/README.md#kimi-code) — установка плагина со slash-командами и навыками ревью
-  - [OpenCode](../../plugins/open-code-review/opencode/README.md) — установка нативных инструментов ревью и slash-команд
-  - [QCA Forward](../../plugins/open-code-review/qca/README.md) — запуск режима делегирования с хост-моделью QCA и готовым к публикации шаблоном
-  - [Агенты с поддержкой Skill](https://open-codereview.ai/docs/agent-skill) — установка переносимого навыка агента
-- Режимы выполнения ревью — после интеграции выберите, какая LLM выполняет ревью
-  - [По умолчанию (под управлением OCR)](https://open-codereview.ai/docs/configuration) — OCR выполняет ревью с помощью настроенной LLM
-  - [Режим делегирования](https://open-codereview.ai/docs/delegate) — кодинг-агент выполняет ревью с помощью собственной LLM; API-ключ для OCR не требуется
-- [Интеграция с CI/CD](https://open-codereview.ai/docs/cicd) — GitHub Actions, GitLab CI, GitFlic CI и Gerrit
-- [Просмотр сессий](https://open-codereview.ai/docs/viewer) — просмотр и воспроизведение сессий ревью в браузере, отметка комментариев как исправленных/игнорируемых и их скрытие
-- [Телеметрия](https://open-codereview.ai/docs/telemetry) — интеграция с OpenTelemetry для наблюдаемости
-- [FAQ](https://open-codereview.ai/docs/faq) — частые вопросы и устранение неполадок
+- [Руководство CLI на китайском](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/cli-usage.zh-CN.md)
+- [Расширения просмотрщика на китайском](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/viewer-enhancements.zh-CN.md)
+- [Релиз 1.1.42](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/release-notes-1.1.42.md): обновлены описание пакета, список расширений и ссылки. Функции ревью сохранены от 1.1.41.
+- [Исходный код](https://github.com/buggen-null/open-code-review-enhanced/tree/v1.1.42) · [Релизы](https://github.com/buggen-null/open-code-review-enhanced/releases) · [Ошибки](https://github.com/buggen-null/open-code-review-enhanced/issues)
+- [Документация исходного проекта](https://open-codereview.ai/docs): параметры сверяйте с текущим `ocr --help`.
 
-## Участие в разработке
-
-Этот проект существует благодаря всем, кто вносит свой вклад. В [CONTRIBUTING.ru-RU.md](CONTRIBUTING.ru-RU.md) описаны настройка окружения разработки, рекомендации по коду и порядок отправки пул-реквестов.
-
-<a href="https://github.com/alibaba/open-code-review/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=alibaba/open-code-review" />
-</a>
-
-## Лицензия
-
-[Apache-2.0](../../LICENSE) — Copyright 2026 Alibaba
-
-## Версия 1.1.10-test
-
-В просмотрщике добавлены фильтры пометок замечаний, улучшено отображение авторства Git и удалены повторяющиеся заголовки с номерами замечаний.
-
-[1.1.10-test](https://github.com/Jaye-Tao/open-code-review-enhanced/blob/v1.1.10-test/docs/release-notes-1.1.10-test.md)
-
-```sh
-npm install -g open-code-review-enhanced@1.1.10-test
-```
+Проект распространяется по [Apache-2.0](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/LICENSE) с сохранением уведомлений об авторских правах и лицензии исходного проекта. Его бенчмарки, рейтинги и сертификаты не являются независимой оценкой этого форка. Проверяйте предложения AI с учётом кода и бизнес-требований.

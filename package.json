@@ -1,7 +1,7 @@
 {
   "name": "open-code-review-enhanced",
-  "version": "1.1.40-test",
-  "description": "OpenCodeReview CLI — AI-powered code review tool",
+  "version": "1.1.42",
+  "description": "AI code review CLI with Chinese workflows, web review tasks, session comparisons and report exports",
   "bin": {
     "ocr": "bin/ocr.js"
   },
@@ -39,7 +39,14 @@
     "docs/release-notes-1.1.37-test.md",
     "docs/release-notes-1.1.38-test.md",
     "docs/release-notes-1.1.39-test.md",
-    "docs/release-notes-1.1.40-test.md"
+    "docs/release-notes-1.1.40-test.md",
+    "docs/release-notes-1.1.42.md",
+    "docs/cli-usage.zh-CN.md",
+    "docs/viewer-enhancements.zh-CN.md",
+    "docs/i18n/README.zh-CN.md",
+    "docs/i18n/README.ja-JP.md",
+    "docs/i18n/README.ko-KR.md",
+    "docs/i18n/README.ru-RU.md"
   ],
   "scripts": {
     "postinstall": "node scripts/install.js",
@@ -51,7 +58,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Jaye-Tao/open-code-review-enhanced.git"
+    "url": "git+https://github.com/buggen-null/open-code-review-enhanced.git"
   },
   "publishConfig": {
     "access": "public"
@@ -61,15 +68,26 @@
     "checksumPattern": "https://github.com/buggen-null/open-code-review-enhanced/releases/download/v{version}/sha256sum.txt"
   },
   "optionalDependencies": {
-    "open-code-review-enhanced-darwin-arm64": "1.1.40-test",
-    "open-code-review-enhanced-darwin-x64": "1.1.40-test",
-    "open-code-review-enhanced-linux-arm64": "1.1.40-test",
-    "open-code-review-enhanced-linux-x64": "1.1.40-test",
-    "open-code-review-enhanced-win32-arm64": "1.1.40-test",
-    "open-code-review-enhanced-win32-x64": "1.1.40-test"
+    "open-code-review-enhanced-darwin-arm64": "1.1.42",
+    "open-code-review-enhanced-darwin-x64": "1.1.42",
+    "open-code-review-enhanced-linux-arm64": "1.1.42",
+    "open-code-review-enhanced-linux-x64": "1.1.42",
+    "open-code-review-enhanced-win32-arm64": "1.1.42",
+    "open-code-review-enhanced-win32-x64": "1.1.42"
   },
   "engines": {
     "node": ">=14"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/README.md",
+  "bugs": {
+    "url": "https://github.com/buggen-null/open-code-review-enhanced/issues"
+  },
+  "keywords": [
+    "code-review",
+    "ai",
+    "cli",
+    "chinese",
+    "review-dashboard"
+  ]
 }

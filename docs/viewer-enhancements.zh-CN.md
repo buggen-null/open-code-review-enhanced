@@ -1,12 +1,12 @@
 # 审核页面增强功能
 
-本地启动：
+安装增强版后，本地启动：
 
 ```powershell
-.\dist\ocr.exe viewer
+ocr viewer --addr 127.0.0.1:5483
 ```
 
-当前源码构建出的程序在 `dist/ocr.exe`。系统中原来安装的 `ocr.cmd` 不会自动使用这个版本。
+在浏览器打开 http://127.0.0.1:5483。页面支持中英文切换；下面同时给出英文按钮名称，便于定位。
 
 ## Markdown 导出
 
@@ -14,8 +14,8 @@
 命令行也可以导出指定会话或当前仓库最新会话：
 
 ```powershell
-.\dist\ocr.exe session export --format md -o review.md
-.\dist\ocr.exe session export <session-id> --format md -o review.md
+ocr session export --format md -o review.md
+ocr session export <session-id> --format md -o review.md
 ```
 
 报告包括会话信息、审核覆盖、Token 用量、全部问题、完整路径、行号、原代码和建议代码。

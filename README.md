@@ -1,234 +1,111 @@
-<div align="center">
-  <a href="https://open-codereview.ai">
-    <img src="imgs/logo-core.svg" alt="OpenCodeReview logo" width="180" />
-  </a>
-  <h1>OpenCodeReview</h1>
-</div>
+# Open Code Review Enhanced · 中文增强版
 
-<p align="center">
-  <a href="https://trendshift.io/repositories/41087?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-41087" target="_blank" rel="noopener noreferrer">
-    <img src="https://trendshift.io/api/badge/repositories/41087" alt="alibaba%2Fopen-code-review | Trendshift" style="width: 280px; height: 60px;" width="280" height="60" />
-  </a>
-</p>
-<p align="center">
-  <a href="https://trendshift.io/repositories/41087" target="_blank">
-    <img src="https://trendshift.io/api/badge/trendshift/repositories/41087/weekly?language=Go" alt="alibaba%2Fopen-code-review | Trendshift" style="width: 280px; height: 60px;" width="280" height="60" />
-  </a>
-  <a href="https://trendshift.io/repositories/41087" target="_blank">
-    <img src="https://trendshift.io/api/badge/trendshift/repositories/41087/monthly?language=Go" alt="alibaba%2Fopen-code-review | Trendshift" style="width: 280px; height: 60px;" width="280" height="60" />
-  </a>
-</p>
-<p align="center">
-  <a href="https://www.npmjs.com/package/open-code-review-enhanced"><img alt="npm" src="https://img.shields.io/npm/v/open-code-review-enhanced?style=flat-square" /></a>
-  <a href="https://github.com/Jaye-Tao/open-code-review-enhanced/actions/workflows/release.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/Jaye-Tao/open-code-review-enhanced/release.yml?style=flat-square" /></a>
-  <a href="https://github.com/Jaye-Tao/open-code-review-enhanced/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/Jaye-Tao/open-code-review-enhanced?style=flat-square" /></a>
-  <a href="https://deepwiki.com/alibaba/open-code-review"><img alt="Ask DeepWiki" src="https://deepwiki.com/badge.svg" /></a>
-  <a href="https://www.bestpractices.dev/projects/13328"><img alt="OpenSSF Best Practices" src="https://img.shields.io/badge/OpenSSF-Gold-D4AF37?style=flat-square" /></a>
-</p>
-<p align="center">
-  <a href="#supported-platforms"><img alt="Windows" src="https://img.shields.io/badge/Windows-supported-blue.svg" /></a>
-  <a href="#supported-platforms"><img alt="macOS" src="https://img.shields.io/badge/macOS-supported-blue.svg" /></a>
-  <a href="#supported-platforms"><img alt="Linux" src="https://img.shields.io/badge/Linux-supported-blue.svg" /></a>
-  <a href="#supported-agents"><img alt="Claude Code" src="https://img.shields.io/badge/Claude_Code-supported-blueviolet.svg" /></a>
-  <a href="#supported-agents"><img alt="Codex" src="https://img.shields.io/badge/Codex-supported-blueviolet.svg" /></a>
-  <a href="#supported-agents"><img alt="Cursor" src="https://img.shields.io/badge/Cursor-supported-blueviolet.svg" /></a>
-  <a href="#supported-agents"><img alt="Kimi Code" src="https://img.shields.io/badge/Kimi_Code-supported-blueviolet.svg" /></a>
-</p>
-<p align="center">
-  English | <a href="docs/i18n/README.zh-CN.md">简体中文</a> | <a href="docs/i18n/README.ja-JP.md">日本語</a> | <a href="docs/i18n/README.ko-KR.md">한국어</a> | <a href="docs/i18n/README.ru-RU.md">Русский</a>
-</p>
+**在命令行 AI 代码审查的基础上，补充中文使用体验、网页审查任务管理和结果跟踪。**
 
----
+`open-code-review-enhanced` 是基于 [Alibaba Open Code Review](https://github.com/alibaba/open-code-review) 的独立增强分支，由本仓库维护，安装后的命令仍为 `ocr`。它继承上游的 Git diff 审查、全文件扫描、模型配置和会话记录能力，并针对日常团队审查流程做了扩展。
 
-## What is Open Code Review?
+[![npm](https://img.shields.io/npm/v/open-code-review-enhanced?label=npm&color=2563eb)](https://www.npmjs.com/package/open-code-review-enhanced)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/LICENSE)
 
-Open Code Review is an AI-powered code review CLI tool. It originated as Alibaba Group's internal official AI code review assistant — over the past two years, it has served tens of thousands of developers and identified millions of code defects. After thorough validation at massive scale, we incubated it into an open source project for the community. Simply configure a model endpoint to get started.
+[简体中文](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/README.md) · [日本語](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/i18n/README.ja-JP.md) · [한국어](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/i18n/README.ko-KR.md) · [Русский](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/i18n/README.ru-RU.md)
 
-It reads Git diffs, sends changed files to a configurable LLM via an agent with tool-use capabilities, and generates structured review comments with line-level precision. The agent can read full file contents, search the codebase, inspect other changed files for context, and produce deep reviews — not just surface-level diff feedback. Beyond diff review, `ocr scan` reviews entire files for auditing unfamiliar codebases or directories that have no meaningful diff.
+[增强版源码](https://github.com/buggen-null/open-code-review-enhanced/tree/v1.1.42) · [版本发布](https://github.com/buggen-null/open-code-review-enhanced/releases) · [问题反馈](https://github.com/buggen-null/open-code-review-enhanced/issues)
 
-Visit the [official website](https://open-codereview.ai) for more details.
+## 增强了哪些内容？
 
-![Highlights](imgs/highlights-en.png)
+以下整理的是本分支持续扩展和改进的能力，不代表每项基础功能均由本分支原创。
 
-## Benchmark
+| 方向 | 增强内容 |
+| --- | --- |
+| 中文体验 | 查看器支持中英文切换；提供中文 CLI 使用指南和可选的中文审查背景提示词。 |
+| 网页提交审查 | 在浏览器填写仓库地址、代码存放目录、分支和提交人，提交审查任务；支持内网 HTTP Git 地址、父目录下克隆项目和扩展提示词。 |
+| 任务管理 | 展示排队、运行、完成、失败和取消状态，以及进度、耗时和失败原因；支持取消、删除、重新提交，重新提交时回填原任务信息。 |
+| 任务与结果关联 | 从任务进入对应审查会话，修复误关联历史会话的问题；删除相关会话或仓库时清理对应任务。 |
+| 问题处理 | 在已有已修复／已忽略标记基础上增加状态筛选和计数，可与严重程度、类型、关键词组合筛选；支持完整路径查看与复制。 |
+| 会话对比 | 对照修改前后的两次审查，区分新增、持续存在、已消失和未重新审查的问题，并按严重程度和类型给出处理优先级。 |
+| 报告导出 | 在 HTML 报告之外补充 Markdown 导出，便于归档和分享；报告包含会话信息、问题位置和代码片段。 |
+| Git 归因与输出 | 改进问题代码段的 Git 作者归属、获取失败时的回退处理，并清理模型重复输出的归属行和编号标题。 |
+| 部署与稳定性 | 改进 Nginx 子路径反向代理下的链接、任务操作与进度请求；优化大仓库会话列表加载、长文本布局和大文件审查失败信息。 |
 
-> Compared to general-purpose agents (Claude Code), Open Code Review achieves significantly higher **Precision** and **F1** with the same underlying model, while consuming only **~1/9 of the tokens** and completing reviews faster. Note that its Recall is lower than general-purpose agents — a deliberate trade-off favoring precision over noise.
+**使用边界：**“已消失”表示本次审查未再发现该问题，仍需人工确认；未成功重新审查的文件不能据此判定已修复。已修复／已忽略标记保存在浏览器本地，页面筛选和这些标记不会删减导出报告中的问题。
 
-A real-world code review benchmark built from **50** popular open-source repositories, **200** real Pull Requests, and **10** programming languages — cross-validated by 80+ senior engineers (**1,505** annotated ground-truth issues).
+## 安装与升级
 
-<a href="https://huggingface.co/datasets/Alibaba-Aone/aacr-bench"><img src="https://huggingface.co/favicon.ico" alt="Hugging Face" width="20" height="20" /> Explore the AACR-Bench dataset on Hugging Face</a>.
-
-| Metric | What it measures | Why it matters |
-|--------|-----------------|----------------|
-| **F1** | Harmonic mean of precision and recall | Best single number for overall review quality |
-| **Precision** | Proportion of reported issues that are real defects | Higher = fewer false alarms to triage |
-| **Recall** | Proportion of real defects that are found | Higher = fewer issues slip through review |
-| **Avg Time** | Wall-clock time per review | Matters for CI pipeline latency |
-| **Avg Token** | Total tokens consumed per review | Directly impacts API cost |
-
-![Benchmark](imgs/benchmark-en.png)
-
-## Why Open Code Review?
-
-### The Problem with General-Purpose Agents
-
-If you've used general-purpose agents like Claude Code with Skills for code review, you've likely encountered these pain points:
-
-- **Incomplete coverage** — On larger changesets, agents tend to "cut corners," selectively reviewing only some files and missing others.
-- **Position drift** — Reported issues frequently don't match the actual code location, with line numbers or file references drifting off target.
-- **Unstable quality** — Natural-language-driven Skills are hard to debug, and review quality fluctuates significantly with minor prompt variations.
-
-The root cause: a purely language-driven architecture lacks hard constraints on the review process.
-
-### Core Design: Deterministic Engineering × Agent Hybrid
-
-Open Code Review's core philosophy is to combine deterministic engineering with an agent, each handling what it does best.
-
-**Deterministic Engineering — Hard Constraints**
-
-For review steps that *must not go wrong*, engineering logic — not the language model — guarantees correctness:
-
-- **Precise file selection** — Determines exactly which files need review and which should be filtered, ensuring no important change is missed.
-- **Smart file bundling** — Groups related files into a single review unit (e.g., `message_en.properties` and `message_zh.properties` are bundled together). Each bundle runs as a sub-agent with isolated context — a divide-and-conquer strategy that stays stable on very large changesets and naturally supports concurrent review.
-- **Fine-grained rule matching** — Matches review rules to each file's characteristics, keeping the model's attention sharply focused and eliminating information noise at the source. Compared to purely language-driven rule guidance, template-engine-based rule matching is more stable and predictable.
-- **External positioning and reflection modules** — Independent comment-positioning and comment-reflection modules systematically improve both the location accuracy and content accuracy of AI feedback.
-
-**Agent — Dynamic Decision-Making**
-
-The agent's strengths are concentrated where they matter most — dynamic decisions and dynamic context retrieval:
-
-- **Scenario-tuned prompts** — Prompt templates deeply optimized for code review, improving effectiveness while reducing token consumption.
-- **Scenario-tuned toolset** — Distilled from deep analysis of tool-call traces in large-scale production data — including call frequency distributions, per-tool repetition rates, and the impact of new tools on the overall call chain — resulting in a purpose-built toolset that is more stable and predictable for code review than a generic agent toolkit.
-
-## How to Use
-
-### Prerequisites
-
-- **Git >= 2.41** — Open Code Review relies on Git for diff generation, code search, and repository operations.
-
-### CLI
-
-#### Install
+需要 **Node.js ≥ 14** 和 **Git ≥ 2.41**。提供 Windows、macOS、Linux 的 x64／ARM64 二进制包。
 
 ```bash
-npm install -g open-code-review-enhanced
+npm install -g open-code-review-enhanced@latest
+ocr --version
 ```
 
-After installation, the `ocr` command is available globally.
+安装包名为 `open-code-review-enhanced`，可执行命令为 `ocr`。如果已全局安装其他提供 `ocr` 命令的包，请先处理命令冲突。
 
-#### Optional bundled review background
+- `latest`：正式版，当前为 `1.1.42`。
+- `test`：独立测试通道，按需通过 `npm install -g open-code-review-enhanced@test` 安装。
 
-The npm package includes an optional Chinese review background template. It is
-never applied automatically: without `--background-file`, `ocr review` uses
-the official built-in prompts only. To opt in, resolve the installed template
-path and pass it explicitly:
+## 快速开始
+
+### 1. 配置模型
 
 ```bash
-ocr review --background-file "$(ocr background-path)"
+ocr config provider
+ocr config model
+ocr llm test
 ```
 
-PowerShell:
+按交互提示选择服务商、填写 API key 和模型。使用自建或中转 API 时，参见[中文 CLI 指南](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/cli-usage.zh-CN.md)中的 OpenAI 兼容端点配置示例。
 
-```powershell
-$background = ocr background-path
-ocr review --background-file $background
-```
+### 2. 审查代码
 
-For other installation methods (install script, GitHub Release binary, from source), see [Installation](https://open-codereview.ai/docs/installation).
-
-#### Quick Start
-
-**1. Configure LLM**
-
-You must configure an LLM before reviewing code, unless you use [Delegation Mode](https://open-codereview.ai/docs/delegate).
+在待审查的 Git 仓库目录执行：
 
 ```bash
-ocr config provider          # Select a built-in provider or add a custom one
-ocr config model             # Pick a model for the active provider
-```
+# 预览审查范围，不调用模型
+ocr review --preview
 
-![Provider setup](imgs/providers.jpg)
-
-The interactive UI guides you through provider selection, API key entry, and model configuration, then automatically tests connectivity.
-
-For CLI setup, environment variables, custom providers, and other advanced configuration, see [Configuration](https://open-codereview.ai/docs/configuration).
-
-**2. Review**
-
-```bash
-cd your-project
-
-# Workspace mode — review all staged, unstaged, and untracked changes
+# 审查当前工作区变更
 ocr review
 
-# Branch range — reviews feature-branch's changes since it diverged from main (merge-base mode)
+# 使用增强版内置中文审查背景，并追加业务需求
+ocr review --default-prompt --background "检查登录流程的权限校验和异常处理"
+
+# 审查分支差异：请替换为仓库中实际存在的分支
 ocr review --from main --to feature-branch
 
-# Single commit
-ocr review --commit abc123
+# 扫描整个文件或目录
+ocr scan --path src
+```
 
-# Resume an interrupted range or commit review
+中文审查背景需通过 `--default-prompt` 显式启用，也可通过 `ocr background-path` 找到 npm 包附带的模板并传给 `--background-file`。`--default-prompt` 与 `--background-file` 不能同时使用；不选择这两个选项时不会自动套用增强版背景模板。
+
+### 3. 打开网页工作台
+
+```bash
+ocr viewer --addr 127.0.0.1:5483
+```
+
+在浏览器打开 [http://127.0.0.1:5483](http://127.0.0.1:5483)，查看仓库、会话和审查任务，切换语言，提交新任务，跟踪进度并打开对应结果。
+
+### 4. 对比和导出结果
+
+```bash
 ocr session list
-ocr review --from main --to feature-branch --resume <session-id>
-
-# Full-file scan — review whole files instead of a diff (no git history needed)
-ocr scan                          # scan the entire repository
-ocr scan --path internal/agent    # scan a directory or specific files
-ocr scan --resume <session-id>   # resume an interrupted full-file scan
-
-# Save results to a file (recommended for AI host agents)
-ocr review --format json --output result.json
-
-# Delegation mode — let your AI coding agent perform the review itself
-# OCR handles file selection and rule resolution; no LLM configuration needed
-ocr delegate preview
-ocr delegate rule src/main.go src/handler.go
+ocr session compare <before-session-id> <after-session-id>
+ocr session export --format md -o review.md
+ocr session export --format html -o review.html
 ```
 
-## Documentation
+将占位符替换为实际会话 ID；不指定导出会话时，默认导出当前仓库最新会话。网页中也可执行会话对比、导出和删除操作。
 
-Full documentation lives at **[open-codereview.ai/docs](https://open-codereview.ai/docs)**:
+## 文档与版本
 
-- [Quickstart](https://open-codereview.ai/docs/quickstart) — install and run your first review
-- [Installation](https://open-codereview.ai/docs/installation) — all platforms and package managers
-- [CLI Reference](https://open-codereview.ai/docs/cli-reference) — every command and flag
-- [Review Rules](https://open-codereview.ai/docs/review-rules) — customize review rules with path filtering and targeting
-- [Configuration](https://open-codereview.ai/docs/configuration) — config keys and environment variables
-- [MCP Server](https://open-codereview.ai/docs/mcp) — extend the review agent with external tools
-- Coding Agent Integrations — choose the platform you use
-  - [Claude Code](plugins/open-code-review/README.md#claude-code) — install a plugin with review slash commands
-  - [Codex](plugins/open-code-review/README.md#codex) — install a plugin with callable review skills
-  - [Cursor](plugins/open-code-review/README.md#cursor) — install a plugin with portable review skills
-  - [Kimi Code](plugins/open-code-review/README.md#kimi-code) — install a plugin with review slash commands and skills
-  - [OpenCode](plugins/open-code-review/opencode/README.md) — install native review tools and slash commands
-  - [QCA Forward](plugins/open-code-review/qca/README.md) — run delegation mode with the QCA host model and a ready-to-publish template
-  - [Skill-compatible agents](https://open-codereview.ai/docs/agent-skill) — install the portable agent skill
-- Review Execution Modes — after integration, choose which LLM performs the review
-  - [Default (OCR-managed)](https://open-codereview.ai/docs/configuration) — OCR runs the review using its configured LLM
-  - [Delegation Mode](https://open-codereview.ai/docs/delegate) — your coding agent runs the review using its own LLM; no OCR API key required
-- [CI/CD Integration](https://open-codereview.ai/docs/cicd) — GitHub Actions, GitLab CI, GitFlic CI, and Gerrit integration
-- [Session Viewer](https://open-codereview.ai/docs/viewer) — browse and replay review sessions in browser, mark comments as fixed or ignored and hide them while you work through the findings
-- [Telemetry](https://open-codereview.ai/docs/telemetry) — OpenTelemetry integration for observability
-- [FAQ](https://open-codereview.ai/docs/faq) — common questions and troubleshooting
+- [中文 CLI 使用指南](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/cli-usage.zh-CN.md)：模型配置、分支／提交审查、恢复会话及常用命令。
+- [查看器增强说明](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/viewer-enhancements.zh-CN.md)：会话对比、Markdown 导出和删除行为。
+- [1.1.42 发布说明](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/docs/release-notes-1.1.42.md)：本次主要更新包首页、增强说明和项目链接，审查功能沿用 1.1.41。
+- [上游文档](https://open-codereview.ai/docs)：基础配置、规则、扫描、代理集成等通用能力；具体参数以当前 `ocr --help` 为准。
 
-## Contributing
+## 上游来源与许可证
 
-This project exists thanks to all the people who contribute. See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, coding guidelines, and how to submit pull requests.
+本项目基于 [alibaba/open-code-review](https://github.com/alibaba/open-code-review)，遵循 [Apache-2.0 许可证](https://github.com/buggen-null/open-code-review-enhanced/blob/v1.1.42/LICENSE)，保留上游版权与许可声明。感谢上游维护者和贡献者。
 
-<a href="https://github.com/alibaba/open-code-review/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=alibaba/open-code-review" />
-</a>
-
-## License
-
-[Apache-2.0](LICENSE) — Copyright 2026 Alibaba
-
-## Version 1.1.10-test
-
-Adds finding mark filters in the viewer, improves Git author attribution, and removes redundant finding number headings.
-
-[1.1.10-test](https://github.com/Jaye-Tao/open-code-review-enhanced/blob/v1.1.10-test/docs/release-notes-1.1.10-test.md)
-
-```sh
-npm install -g open-code-review-enhanced@1.1.10-test
-```
+这是独立维护的增强分支。上游公布的基准测试、排行榜成绩和认证属于上游项目，不作为本增强版的独立测试或认证结果。AI 审查建议仍需结合实际代码和业务背景人工确认。
