@@ -1,4 +1,4 @@
-> Yerel birleştirme sürümü (yayımlanmadı): `2.1.2-upstream.1.14.4`. `dev_open`, gelişmiş 2.1.1 sürümünü Alibaba v1.14.4 ile birleştirir; Çince arayüz, ilerleme, kod sahipliği ve dışa aktarma korunur. İsteğe bağlı davranış ve etki analizi ile güvenilirlik düzeltmeleri eklenmiştir. Biçim: `<gelişmiş sürüm>-upstream.<kaynak sürümü>`; npm etiketi: `upstream`. Eski `--tools` kaldırılmıştır. [Release notes](../release-notes-2.1.2-upstream.1.14.4.md).
+> Üst kaynak birleştirme test sürümü: `2.1.2-upstream.1.14.4`. `dev_open`, gelişmiş 2.1.1 sürümünü Alibaba v1.14.4 ile birleştirir; Çince arayüz, ilerleme, kod sahipliği ve dışa aktarma korunur. İsteğe bağlı davranış ve etki analizi ile güvenilirlik düzeltmeleri eklenmiştir. Biçim: `<gelişmiş sürüm>-upstream.<kaynak sürümü>`; npm etiketi: `upstream`. Eski `--tools` kaldırılmıştır. [Release notes](../release-notes-2.1.2-upstream.1.14.4.md). `npm install -g open-code-review-enhanced@upstream`
 
 <div align="center">
   <a href="https://open-codereview.ai">

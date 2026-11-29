@@ -1,4 +1,4 @@
-> Intégration locale non publiée : `2.1.2-upstream.1.14.4`. La branche `dev_open` réunit la version enrichie 2.1.1 et Alibaba v1.14.4 en conservant l’interface chinoise, la progression, l’attribution du code et les exports. Elle ajoute une analyse facultative du comportement et des impacts ainsi que des corrections de fiabilité. Format : `<version enrichie>-upstream.<version source>` ; canal npm : `upstream`. L’ancien paramètre `--tools` est supprimé. [Release notes](../release-notes-2.1.2-upstream.1.14.4.md).
+> Version de test intégrant les mises à jour amont : `2.1.2-upstream.1.14.4`. La branche `dev_open` réunit la version enrichie 2.1.1 et Alibaba v1.14.4 en conservant l’interface chinoise, la progression, l’attribution du code et les exports. Elle ajoute une analyse facultative du comportement et des impacts ainsi que des corrections de fiabilité. Format : `<version enrichie>-upstream.<version source>` ; canal npm : `upstream`. L’ancien paramètre `--tools` est supprimé. [Release notes](../release-notes-2.1.2-upstream.1.14.4.md). `npm install -g open-code-review-enhanced@upstream`
 
 <div align="center">
   <a href="https://open-codereview.ai">

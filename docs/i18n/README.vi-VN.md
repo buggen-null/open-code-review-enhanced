@@ -1,4 +1,4 @@
-> Bản tích hợp cục bộ (chưa phát hành): `2.1.2-upstream.1.14.4`. Nhánh `dev_open` tích hợp bản nâng cao 2.1.1 với Alibaba v1.14.4, giữ giao diện tiếng Trung, tiến độ, thông tin tác giả mã và xuất báo cáo. Bổ sung phân tích hành vi và tác động tùy chọn cùng các sửa lỗi độ tin cậy. Định dạng: `<bản nâng cao>-upstream.<bản nguồn>`; nhãn npm: `upstream`. Tham số cũ `--tools` đã bị loại bỏ. [Release notes](../release-notes-2.1.2-upstream.1.14.4.md).
+> Bản thử nghiệm tích hợp thượng nguồn: `2.1.2-upstream.1.14.4`. Nhánh `dev_open` tích hợp bản nâng cao 2.1.1 với Alibaba v1.14.4, giữ giao diện tiếng Trung, tiến độ, thông tin tác giả mã và xuất báo cáo. Bổ sung phân tích hành vi và tác động tùy chọn cùng các sửa lỗi độ tin cậy. Định dạng: `<bản nâng cao>-upstream.<bản nguồn>`; nhãn npm: `upstream`. Tham số cũ `--tools` đã bị loại bỏ. [Release notes](../release-notes-2.1.2-upstream.1.14.4.md). `npm install -g open-code-review-enhanced@upstream`
 
 <div align="center">
   <a href="https://open-codereview.ai">

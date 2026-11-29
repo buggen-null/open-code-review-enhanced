@@ -1,6 +1,6 @@
-# 2.1.2-upstream.1.14.4（本地集成，尚未发布）
+# 2.1.2-upstream.1.14.4（上游集成测试版）
 
-本次从增强主线 `dev` 的 `v2.1.1` 集成 Alibaba `open-code-review` 的 `v1.14.4`。工作分支为 `dev_open`；未经后续验证与确认，不合并回 `dev`，不发布 npm。
+本次从增强主线 `dev` 的 `v2.1.1` 集成 Alibaba `open-code-review` 的 `v1.14.4`。本次仅从 `dev_open` 发布 npm `upstream` 测试通道，不合并回 `dev`；正式通道 `latest` 保持 `2.1.1`。
 
 ## 主要更新
 
@@ -25,7 +25,7 @@
 
 该连字符后缀按 SemVer 属于预发布标识，因此使用独立 npm 标签 `upstream`，不覆盖 `latest`。主包、六个平台包和 optionalDependencies 必须使用同一版本，发布工作流会校验。自动更新检查也跟随 `upstream` 标签。
 
-**当前未发布**。实际发布后可用 `npm install -g open-code-review-enhanced@upstream` 安装，或指定完整版本。发布前不应将这些命令作为已可用下载地址。
+测试版安装：`npm install -g open-code-review-enhanced@upstream`，或指定完整版本 `2.1.2-upstream.1.14.4`。恢复正式版：`npm install -g open-code-review-enhanced@2.1.1`。不指定标签的普通安装继续使用正式版。
 
 ## 本地集成验证（2026-11-29）
 
@@ -39,4 +39,4 @@
 - GitHub Actions 完整脚本测试在 Windows 上受到 `/bin/bash`、符号链接权限与空设备路径差异影响，不能据此宣称 Linux CI 全绿；POSIX 安装权限测试需要在 Linux/macOS 运行。
 - 按仓库要求执行了 OCR 提交前审核；模型请求超时，未取得有效模型审核结论。人工检查了冲突解法、归属迁移、取消传递、进度记录和版本渠道边界。
 
-本地集成通过不代表已批准发布或合回增强主线。`dev` 保持 `v2.1.1`，当前仅在 `dev_open` 保存本地合并结果。
+测试发布仅包含 `dev_open` 的集成结果；`dev` 保持不变，未合回增强主线。

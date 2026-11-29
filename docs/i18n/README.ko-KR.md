@@ -1,4 +1,4 @@
-> 로컬 통합 버전(미배포): `2.1.2-upstream.1.14.4`. `dev_open`에서 확장판 2.1.1과 Alibaba v1.14.4를 통합하며 중국어 UI, 진행률, 코드 귀속 및 내보내기를 유지합니다. 선택적 동작·영향 분석과 안정성 개선을 추가했습니다. 이후 `<확장 버전>-upstream.<업스트림 버전>` 및 npm 태그 `upstream`을 사용합니다. 기존 `--tools`는 제거되었습니다. [Release notes](../release-notes-2.1.2-upstream.1.14.4.md).
+> 업스트림 통합 테스트 버전: `2.1.2-upstream.1.14.4`. `dev_open`에서 확장판 2.1.1과 Alibaba v1.14.4를 통합하며 중국어 UI, 진행률, 코드 귀속 및 내보내기를 유지합니다. 선택적 동작·영향 분석과 안정성 개선을 추가했습니다. 이후 `<확장 버전>-upstream.<업스트림 버전>` 및 npm 태그 `upstream`을 사용합니다. 기존 `--tools`는 제거되었습니다. [Release notes](../release-notes-2.1.2-upstream.1.14.4.md). `npm install -g open-code-review-enhanced@upstream`
 
 # Open Code Review Enhanced · 확장판
 
