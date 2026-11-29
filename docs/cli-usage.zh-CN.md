@@ -247,92 +247,38 @@ ocr review --commit b7e4f21 --resume 20260923-143000-b7e4f21 --background-file "
 
 ## 8. 查看器和导出
 
-启动本地 Web 查看器：
+仅本机访问：
 
 ```bash
-ocr viewer
+ocr viewer --addr 127.0.0.1:5483
 ```
 
-默认访问地址为 `http://localhost:5483`。停止查看器时按 `Ctrl+C`。
-
-### Linux 后台启动
-
-临时后台运行（关闭 SSH 会话后仍继续运行）：
+远程访问时明确指定监听地址和允许的服务器 IP／域名，下面的地址需要替换：
 
 ```bash
-nohup ocr viewer --open=never > ~/ocr-viewer.log 2>&1 &
-echo $! > ~/.ocr-viewer.pid
+export OCR_VIEWER_ALLOWED_HOSTS="192.168.1.20,review.example.com"
+ocr viewer --addr 0.0.0.0:5483 --open=never
 ```
 
-本机访问 `http://127.0.0.1:5483`。查看日志和停止进程：
+Windows PowerShell：
+
+```powershell
+$env:OCR_VIEWER_ALLOWED_HOSTS = "192.168.1.20,review.example.com"
+ocr.cmd viewer --addr 0.0.0.0:5483 --open=never
+```
+
+浏览器访问 `http://服务器实际IP:5483`，同时放行防火墙／安全组中的 TCP 5483。`0.0.0.0` 是监听地址；`OCR_VIEWER_ALLOWED_HOSTS` 是服务器 Host 白名单，不是客户端来源 IP 白名单。若返回 `403 forbidden host`，补充实际访问地址并重启。`--open=never` 不会自动让程序后台运行。
+
+完整步骤参见 [README 的网页部署说明](https://github.com/buggen-null/open-code-review-enhanced/blob/v2.1.1/README.md#网页访问地址与端口放行)，包含 Linux／macOS／Windows 后台运行、日志、停止、systemd、任务计划程序和 launchd。macOS LaunchAgent 是登录后启动；Linux linger 和 Windows 启动任务可在无人登录时运行。
+
+导出会话：
 
 ```bash
-tail -f ~/ocr-viewer.log
-kill "$(cat ~/.ocr-viewer.pid)"
+ocr session export 20260923-143000-b7e4f21 --format html --output review.html
+ocr session export 20260923-143000-b7e4f21 --format md --output review.md
 ```
 
-如果要从其他电脑访问服务器，请监听服务器网卡地址：
-
-```bash
-nohup ocr viewer --addr 0.0.0.0:5483 --open=never > ~/ocr-viewer.log 2>&1 &
-```
-
-然后访问 `http://服务器IP:5483`。更安全的方式是保持 `localhost` 监听，通过 SSH 隧道访问：
-
-```bash
-ssh -N -L 5483:127.0.0.1:5483 user@服务器IP
-```
-
-再在本地浏览器打开 `http://127.0.0.1:5483`。
-
-### Linux 使用 systemd 长期运行
-
-创建服务文件：
-
-```bash
-sudo tee /etc/systemd/system/ocr-viewer.service > /dev/null <<'EOF'
-[Unit]
-Description=OpenCodeReview Web Viewer
-After=network.target
-
-[Service]
-Type=simple
-User=reviewer
-ExecStart=/usr/bin/ocr viewer --addr 127.0.0.1:5483 --open=never
-Restart=on-failure
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-EOF
-```
-
-将 `User=reviewer` 改为实际 Linux 用户，并确认 `ocr` 路径：
-
-```bash
-command -v ocr
-```
-
-如果输出不是 `/usr/bin/ocr`，将 `ExecStart` 中的路径替换为实际路径，然后启动服务：
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now ocr-viewer
-sudo systemctl status ocr-viewer
-```
-
-查看服务日志或停止服务：
-
-```bash
-journalctl -u ocr-viewer -f
-sudo systemctl stop ocr-viewer
-```
-
-导出会话为独立 HTML 文件：
-
-```bash
-ocr session export 20260923-143000-b7e4f21 --output review.html
-```
+[常用命令速查](https://github.com/buggen-null/open-code-review-enhanced/blob/v2.1.1/README.md#常用命令速查)单独整理了安装、配置、审查、扫描、恢复、对比、导出与网页命令。
 
 ## 9. 按操作系统完整示例
 
