@@ -140,11 +140,11 @@ func TestModeWarning(t *testing.T) {
 		{name: "both empty", before: "", after: "", want: ""},
 		{
 			name: "different modes", before: "commit", after: "workspace",
-			want: "两次审核方式不同（提交对比 → 工作区），对比结果可能覆盖了不同的文件范围。",
+			want: "两次审核方式不同（提交对比 → 工作区），对比结果可能覆盖了不同的文件范围。", // allow-non-english: localized viewer regression assertion
 		},
 		{
 			name: "before empty renders a dash", before: "", after: "workspace",
-			want: "两次审核方式不同 (- vs workspace); the two runs may not have looked at the same files",
+			want: "两次审核方式不同（- → 工作区），对比结果可能覆盖了不同的文件范围。", // allow-non-english: localized viewer regression assertion
 		},
 	}
 	for _, tt := range tests {
@@ -189,6 +189,12 @@ func compareFixture(t *testing.T) string {
 	// b.go, so a.go carries no verdict.
 	writeCompareSession(t, repoDir, "partial", "commit",
 		splitCoverage([]string{"a.go", "b.go"}, []string{"b.go"}))
+	writeJSONL(t, filepath.Join(repoDir, "same-repo-alias.jsonl"),
+		`{"type":"session_start","timestamp":"2025-03-01T09:00:00Z","cwd":"/home/user/project/","model":"gpt-4","reviewMode":"commit"}`,
+		`{"type":"review_item_done","filePath":"a.go","comments":[`+kept+`]}`,
+		`{"type":"session_end","duration_seconds":1,"run_manifest":{"schema_version":"ocr.run-manifest/v1",`+
+			`"run_id":"r","operation":"review","terminal_state":"complete","repository":{},"input":{},`+
+			`"execution":{},"coverage":`+fullCoverage("a.go")+`,"elapsed_ms":1}}`)
 	// A session recorded in a different working directory. Written from literal
 	// lines because writeCompareSession hardcodes one cwd for all six of its
 	// call sites.
@@ -216,15 +222,15 @@ func TestHandleCompare(t *testing.T) {
 	}{
 		{
 			name: "happy path", query: "before=s1&after=s2", status: http.StatusOK,
-			contains: []string{"新增问题", "未修复问题", "疑似已修复", "尚未复查",
-				"newly broken", "still broken", "was broken", "none"},
+			contains: []string{"新增问题", "未修复问题", "疑似已修复", "尚未复查", // allow-non-english: localized viewer regression assertion
+				"newly broken", "still broken", "was broken", "当前分类没有问题。"}, // allow-non-english: localized viewer regression assertion
 		},
 		{
 			name:   "back link returns to sessions",
 			query:  "before=s1&after=s2",
 			status: http.StatusOK,
 			contains: []string{
-				`<a class="back-link" href="/r/myrepo" aria-label="Back to sessions">`,
+				`<a class="button button-secondary" href="/r/myrepo">返回会话</a>`, // allow-non-english: localized viewer regression assertion
 			},
 		},
 		{
@@ -234,7 +240,7 @@ func TestHandleCompare(t *testing.T) {
 			name:  "a suggested patch renders, not just the prose",
 			query: "before=s1&after=s2", status: http.StatusOK,
 			contains: []string{
-				"现有代码", "建议修改",
+				"现有代码", "建议修改", // allow-non-english: localized viewer regression assertion
 				"x := 1", "x := 2", // persisting finding keeps its patch
 				"z := 3", "z := 4", // new finding carries one too
 				"y := 2", // resolved finding shows the code it used to flag
@@ -245,33 +251,39 @@ func TestHandleCompare(t *testing.T) {
 			// s1 found something in a.go; the after run covered only b.go, so
 			// the unmatched before-finding is undecided, not fixed.
 			query: "before=s1&after=s3", status: http.StatusOK,
-			contains: []string{"新增问题", "未修复问题", "疑似已修复", "尚未复查"},
+			contains: []string{"新增问题", "未修复问题", "疑似已修复", "尚未复查"}, // allow-non-english: localized viewer regression assertion
 		},
 		{
 			name:  "legacy after run reports unmatched findings as resolved",
 			query: "before=s1&after=legacy", status: http.StatusOK,
-			contains: []string{"疑似已修复"},
+			contains: []string{"疑似已修复"}, // allow-non-english: localized viewer regression assertion
 		},
 		{
 			name: "self compare is all persisting", query: "before=s1&after=s1", status: http.StatusOK,
-			contains: []string{"新增问题", "未修复问题", "疑似已修复", "尚未复查"},
+			contains: []string{"新增问题", "未修复问题", "疑似已修复", "尚未复查"}, // allow-non-english: localized viewer regression assertion
 		},
 		{
 			name:  "renamed file finding persists under its new path",
 			query: "before=rename-before&after=rename-after", status: http.StatusOK,
-			contains: []string{"New (0)", "Persisting (1)", "Resolved (0)", "Not reviewed (0)", "new/name.go"},
+			contains: []string{"新增问题 <span>(0)</span>", "未修复问题 <span>(1)</span>", "疑似已修复 <span>(0)</span>", "尚未复查 <span>(0)</span>", "new/name.go"}, // allow-non-english: localized viewer regression assertion
+			absent:   []string{"old/name.go"},
+		},
+		{
+			name:  "renamed file finding persists under its new path",
+			query: "before=rename-before&after=rename-after", status: http.StatusOK,
+			contains: []string{"新增问题 <span>(0)</span>", "未修复问题 <span>(1)</span>", "疑似已修复 <span>(0)</span>", "尚未复查 <span>(0)</span>", "new/name.go"}, // allow-non-english: localized viewer regression assertion
 			absent:   []string{"old/name.go"},
 		},
 		{
 			name: "mode mismatch warns and still renders", query: "before=s1&after=s4", status: http.StatusOK,
 			contains: []string{
-				"两次审核方式不同（提交对比 → 工作区），对比结果可能覆盖了不同的文件范围。",
-				"新增问题", "未修复问题",
+				"两次审核方式不同（提交对比 → 工作区），对比结果可能覆盖了不同的文件范围。", // allow-non-english: localized viewer regression assertion
+				"新增问题", "未修复问题", // allow-non-english: localized viewer regression assertion
 			},
 		},
 		{
 			name: "same mode does not warn", query: "before=s1&after=s2", status: http.StatusOK,
-			absent: []string{"两次审核方式不同"},
+			absent: []string{"两次审核方式不同"}, // allow-non-english: localized viewer regression assertion
 		},
 		{
 			name: "findings are html escaped", query: "before=s1&after=xss", status: http.StatusOK,
@@ -289,7 +301,13 @@ func TestHandleCompare(t *testing.T) {
 			// s1's findings resolved. Only completed+reused is a verdict.
 			name:  "interrupted after run does not resolve the files it never reached",
 			query: "before=s1&after=partial", status: http.StatusOK,
-			contains: []string{"新增问题", "未修复问题", "疑似已修复", "尚未复查"},
+			contains: []string{"新增问题", "未修复问题", "疑似已修复", "尚未复查"}, // allow-non-english: localized viewer regression assertion
+		},
+		{
+			name: "equivalent repository path spelling is accepted", query: "before=s1&after=same-repo-alias",
+			status:   http.StatusOK,
+			contains: []string{"新增问题 <span>(0)</span>", "未修复问题 <span>(1)</span>", "疑似已修复 <span>(1)</span>", "尚未复查 <span>(0)</span>", "still broken"}, // allow-non-english: localized viewer regression assertion
+			absent:   []string{"sessions belong to different repositories"},
 		},
 		{
 			// Reachable because encodeRepoPath collapses "/" to "-", so
@@ -378,12 +396,12 @@ func TestRenderTemplate_SessionsCompareLink(t *testing.T) {
 			name:     "two sessions link newest to next oldest",
 			sessions: []SessionSummary{{SessionID: "s-new"}, {SessionID: "s-old"}},
 			// Rows are newest-first, so the oldest row has no link.
-			contains: []string{"/compare?before=s-old&amp;after=s-new", `<th class="col-action">操作</th>`},
+			contains: []string{"/compare?before=s-old&amp;after=s-new", `<th class="col-action">操作</th>`}, // allow-non-english: localized viewer regression assertion
 		},
 		{
 			name:     "a single session has nothing to compare against",
 			sessions: []SessionSummary{{SessionID: "only"}},
-			contains: []string{`<th class="col-action">操作</th>`},
+			contains: []string{`<th class="col-action">操作</th>`}, // allow-non-english: localized viewer regression assertion
 			absent:   []string{"/compare?"},
 		},
 	}
@@ -430,20 +448,20 @@ func TestNewMux_RouteDispatch(t *testing.T) {
 		{
 			name: "HTML comparison export is standalone", target: "/r/myrepo/compare/export.html?before=s1&after=s2",
 			status:   http.StatusOK,
-			contains: []string{"<style>", "<script>", "class=\"compare-page\"", "新增问题"},
+			contains: []string{"<style>", "<script>", "class=\"compare-page\"", "新增问题"}, // allow-non-english: localized viewer regression assertion
 			absent:   []string{"/static/style.css", "/static/compare.js", "/r/myrepo/compare/export.html"},
 		},
 		{
 			name: "Markdown comparison export", target: "/r/myrepo/compare/export.md?before=s1&after=s2",
 			status:   http.StatusOK,
-			contains: []string{"# 会话对比", "## New", "## Persisting", "| 状态 | 数量 |"},
+			contains: []string{"# 会话对比", "## New", "## Persisting", "| 状态 | 数量 |"}, // allow-non-english: localized viewer regression assertion
 		},
 		{
 			name: "compare wins over the sessionID wildcard", target: "/r/myrepo/compare?before=s1&after=s2",
 			status: http.StatusOK,
 			// Session Compare, not Session Detail: proves handleCompare ran.
-			contains: []string{"<title>会话对比", "新增问题", "未修复问题"},
-			absent:   []string{"<title>审核会话详情"},
+			contains: []string{"<title>会话对比", "新增问题", "未修复问题"}, // allow-non-english: localized viewer regression assertion
+			absent:   []string{"<title>审核会话详情"},                // allow-non-english: localized viewer regression assertion
 		},
 		{
 			// The sharpest regression signal: if the wildcard captured
@@ -455,11 +473,11 @@ func TestNewMux_RouteDispatch(t *testing.T) {
 		},
 		{
 			name: "the wildcard still serves a real session", target: "/r/myrepo/s1",
-			status: http.StatusOK, contains: []string{"<title>审核会话详情"},
+			status: http.StatusOK, contains: []string{"<title>审核会话详情"}, // allow-non-english: localized viewer regression assertion
 		},
 		{
 			name: "session list", target: "/r/myrepo", status: http.StatusOK,
-			contains: []string{"审核会话", `<th class="col-action">操作</th>`},
+			contains: []string{"审核会话", `<th class="col-action">操作</th>`}, // allow-non-english: localized viewer regression assertion
 		},
 		{
 			name: "repo list", target: "/", status: http.StatusOK,

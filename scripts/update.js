@@ -79,7 +79,8 @@ function fetchLatestVersion(pkg) {
   const pkgName = pkg.name;
   if (!pkgName) return Promise.resolve(null);
   const encodedName = pkgName.replace(/\//g, "%2F");
-  const url = `${registry.replace(/\/$/, "")}/${encodedName}/latest`;
+  const tag = (pkg.publishConfig && pkg.publishConfig.tag) || "latest";
+  const url = `${registry.replace(/\/$/, "")}/${encodedName}/${encodeURIComponent(tag)}`;
   if (!url.startsWith("https://")) return Promise.resolve(null);
 
   return new Promise((resolve) => {

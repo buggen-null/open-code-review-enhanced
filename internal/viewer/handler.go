@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -132,6 +133,7 @@ func handleSessions(w http.ResponseWriter, r *http.Request, root, repo string) {
 }
 
 type sessionPageData struct {
+	Analysis    *analysisPage
 	EncodedRepo string
 	RepoName    string
 	Session     *ViewSession
@@ -147,22 +149,27 @@ type sessionPageData struct {
 	Language  string
 }
 
+func sessionRepoName(cwd, encodedRepo string) string {
+	if name := filepath.Base(cwd); name != "." && name != "" {
+		return name
+	}
+	return encodedRepo
+}
+
 func handleSession(w http.ResponseWriter, r *http.Request, root, repo, sessionID string) {
+	if r.URL.Query().Get("tab") == "analysis" {
+		handleAnalysis(w, r, root, repo, sessionID)
+		return
+	}
 	vs, err := LoadSession(root, repo, sessionID)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Failed to load session: %v", err), http.StatusNotFound)
 		return
 	}
 
-	// Derive a display name
-	name := filepath.Base(vs.Summary.CWD)
-	if name == "." || name == "" {
-		name = repo
-	}
-
 	renderTemplate(w, "session.html", sessionPageData{
 		EncodedRepo: repo,
-		RepoName:    name,
+		RepoName:    sessionRepoName(vs.Summary.CWD, repo),
 		Session:     vs,
 	})
 }
@@ -251,11 +258,9 @@ func handleCompareFormat(w http.ResponseWriter, r *http.Request, root, repo stri
 	// ServeMux never inspects query values, so these ids need the same
 	// rejection newMux gives the path segments: both end up in filepath.Join
 	// inside LoadSession.
-	for _, id := range []string{before, after} {
-		if unsafeSegment(id) {
-			http.Error(w, "invalid session id", http.StatusBadRequest)
-			return
-		}
+	if slices.ContainsFunc([]string{before, after}, unsafeSegment) {
+		http.Error(w, "invalid session id", http.StatusBadRequest)
+		return
 	}
 
 	bv, err := LoadSession(root, repo, before)
@@ -275,7 +280,10 @@ func handleCompareFormat(w http.ResponseWriter, r *http.Request, root, repo stri
 	// repositories is meaningless, so it is an error here exactly as it is in
 	// the CLI (cmd/opencodereview/session_cmd.go, runSessionCompare) - unlike a
 	// differing review mode, which only warns.
-	if bv.Summary.CWD != av.Summary.CWD {
+	// Same helper as the CLI, for the same reason: the recorded spellings may
+	// differ (`C:\repo` and `C:/repo` are one directory) even though the pair is
+	// comparable.
+	if !session.SameRepoPath(bv.Summary.CWD, av.Summary.CWD) {
 		http.Error(w, "sessions belong to different repositories", http.StatusBadRequest)
 		return
 	}
@@ -351,31 +359,31 @@ func handleCompareFormat(w http.ResponseWriter, r *http.Request, root, repo stri
 
 func compareMarkdown(data comparePageData) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# 会话对比\n\n- 仓库：%s\n- 审核前：%s（%s）\n- 审核后：%s（%s）\n", data.RepoName, data.Before.SessionID, formatTime(data.Before.Timestamp), data.After.SessionID, formatTime(data.After.Timestamp))
+	fmt.Fprintf(&b, "# 会话对比\n\n- 仓库：%s\n- 审核前：%s（%s）\n- 审核后：%s（%s）\n", data.RepoName, data.Before.SessionID, formatTime(data.Before.Timestamp), data.After.SessionID, formatTime(data.After.Timestamp)) // allow-non-english: preserve enhanced Chinese user-facing text
 	if data.Warning != "" {
-		fmt.Fprintf(&b, "\n> 注意：%s\n", data.Warning)
+		fmt.Fprintf(&b, "\n> 注意：%s\n", data.Warning) // allow-non-english: preserve enhanced Chinese user-facing text
 	}
-	fmt.Fprintf(&b, "\n## 结果概览\n\n| 状态 | 数量 |\n| --- | ---: |\n")
+	fmt.Fprintf(&b, "\n## 结果概览\n\n| 状态 | 数量 |\n| --- | ---: |\n") // allow-non-english: preserve enhanced Chinese user-facing text
 	for _, bucket := range data.Buckets {
 		fmt.Fprintf(&b, "| %s | %d |\n", bucket.Title, len(bucket.Findings))
 	}
 	for _, bucket := range data.Buckets {
-		fmt.Fprintf(&b, "\n## %s（%d）\n", bucket.Title, len(bucket.Findings))
+		fmt.Fprintf(&b, "\n## %s（%d）\n", bucket.Title, len(bucket.Findings)) // allow-non-english: preserve enhanced Chinese user-facing text
 		if len(bucket.Findings) == 0 {
-			b.WriteString("\n当前分类没有问题。\n")
+			b.WriteString("\n当前分类没有问题。\n") // allow-non-english: preserve enhanced Chinese user-facing text
 			continue
 		}
 		for _, finding := range bucket.Findings {
-			fmt.Fprintf(&b, "\n### %s:%d-%d\n\n- 类别：%s\n- 严重程度：%s\n", finding.Path, finding.StartLine, finding.EndLine, finding.Category, finding.Severity)
+			fmt.Fprintf(&b, "\n### %s:%d-%d\n\n- 类别：%s\n- 严重程度：%s\n", finding.Path, finding.StartLine, finding.EndLine, finding.Category, finding.Severity) // allow-non-english: preserve enhanced Chinese user-facing text
 			if bucket.Title == "New" || bucket.Title == "Persisting" {
-				fmt.Fprintf(&b, "- 处理建议：%s\n", fixPriority(finding))
+				fmt.Fprintf(&b, "- 处理建议：%s\n", fixPriority(finding)) // allow-non-english: preserve enhanced Chinese user-facing text
 			}
 			fmt.Fprintf(&b, "\n%s\n", finding.Content)
 			if finding.ExistingCode != "" {
-				fmt.Fprintf(&b, "\n现有代码：\n\n```\n%s\n```\n", finding.ExistingCode)
+				fmt.Fprintf(&b, "\n现有代码：\n\n```\n%s\n```\n", finding.ExistingCode) // allow-non-english: preserve enhanced Chinese user-facing text
 			}
 			if finding.SuggestionCode != "" {
-				fmt.Fprintf(&b, "\n建议修改：\n\n```\n%s\n```\n", finding.SuggestionCode)
+				fmt.Fprintf(&b, "\n建议修改：\n\n```\n%s\n```\n", finding.SuggestionCode) // allow-non-english: preserve enhanced Chinese user-facing text
 			}
 		}
 	}

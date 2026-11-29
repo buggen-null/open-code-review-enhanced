@@ -195,13 +195,13 @@ func TestParseTemplate_SessionWithComments(t *testing.T) {
 	if err := tmpl.Execute(rr, sessionPageData{EncodedRepo: "r", RepoName: "R", Session: vs}); err != nil {
 		t.Fatalf("execute session.html with comments: %v", err)
 	}
-	if !strings.Contains(rr.Body.String(), "Review Comments") {
-		t.Error("rendered page missing Review Comments section")
+	if !strings.Contains(rr.Body.String(), "审核问题") { // allow-non-english: localized viewer regression assertion
+		t.Error("rendered page missing 审核问题 section") // allow-non-english: localized viewer regression assertion
 	}
 	body := rr.Body.String()
 	for _, want := range []string{
-		`<span class="comment-filter-label">Severity:</span>`,
-		`<span class="comment-filter-label">Category:</span>`,
+		`<span class="comment-filter-label">严重程度</span>`, // allow-non-english: localized viewer regression assertion
+		`<span class="comment-filter-label">问题类型</span>`, // allow-non-english: localized viewer regression assertion
 		`data-filter-kind="severity" data-filter-value="all"`,
 		`data-filter-kind="category" data-filter-value="all"`,
 		`data-filter-kind="severity" data-filter-value="critical"`,
@@ -209,6 +209,8 @@ func TestParseTemplate_SessionWithComments(t *testing.T) {
 		`data-filter-kind="category" data-filter-value="other"`,
 		`data-comment-card data-category="bug" data-severity="critical"`,
 		`data-comment-card data-category="other" data-severity="low"`,
+		`<nav id="findings-pagination" class="pagination" aria-label="问题分页" hidden>`, // allow-non-english: localized viewer regression assertion
+		`<details class="comment-file-group" open hidden>`,
 		`data-comment-filter-empty`,
 		`<p class="comment-filter-empty" data-comment-filter-empty role="status" hidden>`,
 		`<span class="comment-filter-label" data-marks-count aria-live="polite"></span>`,
@@ -240,12 +242,12 @@ func TestParseTemplate_CommentsToolbarMockup(t *testing.T) {
 	}
 	body := rr.Body.String()
 	for _, want := range []string{
-		`<span class="findings-count">(2 findings)</span>`,
-		`>All (2)</button>`,
-		`>Medium (1)</button>`,
+		`<span class="findings-count">（2 条）</span>`, // allow-non-english: localized viewer regression assertion
+		`>全部 (2)</button>`,                          // allow-non-english: localized viewer regression assertion
+		`>中 (1)</button>`,                           // allow-non-english: localized viewer regression assertion
 		`aria-pressed="true"`,
 		`data-marks-count`,
-		`<button type="button" class="clear-marks-link" data-clear-all-marks>clear all marked</button>`,
+		`<button type="button" class="clear-marks-link" data-clear-all-marks>清除全部标记</button>`, // allow-non-english: localized viewer regression assertion
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("rendered comments toolbar missing %q", want)
@@ -265,7 +267,7 @@ func TestCategoryCounts_NormalizesUnknownCategories(t *testing.T) {
 	}
 }
 
-// TestNumberedCodeLines pins the numbering contract for the 现有代码
+// TestNumberedCodeLines pins the numbering contract for the 现有代码 // allow-non-english: localized viewer regression assertion
 // gutter. The interesting half of the table is the cases where the reported
 // range and the snippet disagree: internal/diff/resolver.go drops blank lines
 // while matching, so the span can be wider or narrower than the snippet, and
@@ -343,7 +345,7 @@ func TestParseTemplate_ExistingCodeLineNumbers(t *testing.T) {
 		{
 			name:       "suggestion block is never numbered",
 			comment:    &ReviewComment{FilePath: "a.go", Content: "c", SuggestionCode: "x\ny", StartLine: 10, EndLine: 11},
-			wantHas:    []string{`<div class="code-panel-label">建议修改</div>`, "<pre><code>x\ny</code></pre>"},
+			wantHas:    []string{`<div class="code-panel-label">建议修改</div>`, "<pre><code>x\ny</code></pre>"}, // allow-non-english: localized viewer regression assertion
 			wantHasNot: []string{`class="line-no"`},
 		},
 		{
@@ -357,9 +359,9 @@ func TestParseTemplate_ExistingCodeLineNumbers(t *testing.T) {
 				EndLine:        11,
 			},
 			wantHas: []string{
-				`<div class="code-panel-label">现有代码</div>`,
+				`<div class="code-panel-label">现有代码</div>`, // allow-non-english: localized viewer regression assertion
 				`<pre class="code-numbered">`,
-				`<div class="code-panel-label">建议修改</div>`,
+				`<div class="code-panel-label">建议修改</div>`, // allow-non-english: localized viewer regression assertion
 				"<pre class=\"code-gutter-offset\"><code>x\ny</code></pre>",
 			},
 			wantHasNot: []string{
@@ -377,7 +379,7 @@ func TestParseTemplate_ExistingCodeLineNumbers(t *testing.T) {
 				EndLine:        14,
 			},
 			wantHas: []string{
-				`<div class="code-panel-label">建议修改</div>`,
+				`<div class="code-panel-label">建议修改</div>`, // allow-non-english: localized viewer regression assertion
 				"<pre><code>x\ny</code></pre>",
 			},
 			wantHasNot: []string{

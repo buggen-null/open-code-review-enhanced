@@ -216,11 +216,13 @@ func TestEnforceMaxFilesPerGroup_Split(t *testing.T) {
 	}
 	groups := []FileGroup{{Label: "big", Diffs: diffs}}
 	result := enforceMaxFilesPerGroup(groups)
-	if len(result) != 3 {
-		t.Fatalf("got %d groups, want 3 (25 files / 10 max = 3 chunks)", len(result))
+	if len(result) != 5 {
+		t.Fatalf("got %d groups, want 5 (25 files / 5 max = 5 chunks)", len(result))
 	}
-	if len(result[0].Diffs) != 10 || len(result[1].Diffs) != 10 || len(result[2].Diffs) != 5 {
-		t.Errorf("chunk sizes: %d, %d, %d", len(result[0].Diffs), len(result[1].Diffs), len(result[2].Diffs))
+	for _, group := range result {
+		if len(group.Diffs) != 5 {
+			t.Errorf("chunk size = %d, want 5", len(group.Diffs))
+		}
 	}
 }
 

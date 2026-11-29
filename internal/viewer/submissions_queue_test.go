@@ -166,3 +166,48 @@ func TestFindReviewSessionIgnoresSessionsStartedBeforeTask(t *testing.T) {
 		t.Fatalf("findReviewSession() = %q, want new-session", got)
 	}
 }
+
+// Recovery must still close the interrupted session after upstream changes to
+// session loading, without finalizing another repository's review.
+func TestFinalizeInterruptedReviewPreservesOtherRepositories(t *testing.T) {
+	root := t.TempDir()
+	repoDir := filepath.Join(t.TempDir(), "project")
+	id := "12345678-1234-1234-1234-123456789abc"
+	otherID := "87654321-1234-1234-1234-123456789abc"
+	for _, repo := range []string{"project", "other"} {
+		if err := os.Mkdir(filepath.Join(root, repo), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	target := filepath.Join(root, "project", id+".jsonl")
+	other := filepath.Join(root, "other", otherID+".jsonl")
+	writeJSONL(t, target, fmt.Sprintf(`{"type":"session_start","cwd":%q}`, repoDir))
+	writeJSONL(t, other, `{"type":"session_start","cwd":"other-repository"}`)
+	writeJSONL(t, filepath.Join(root, "project", "broken.jsonl"), `not-json`)
+	writeJSONL(t, filepath.Join(root, "project", "ignored.txt"), `ignored`)
+	writeJSONL(t, filepath.Join(root, "ignored.txt"), `ignored`)
+	if err := os.Mkdir(filepath.Join(root, "project", "nested"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	finalizeOrphanedSessionForRepo(root, repoDir, "")
+	recovered, err := LoadSession(root, "project", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recovered.Summary.Aborted || recovered.Summary.LLMFailures != 1 {
+		t.Fatalf("interrupted review was not finalized as a failure: %+v", recovered.Summary)
+	}
+	untouched, err := LoadSession(root, "other", otherID)
+	if err != nil || !untouched.Summary.Aborted {
+		t.Fatalf("other repository changed: %v", err)
+	}
+	finalizeOrphanedSessionForRepo(root, "other-repository", otherID)
+	finished, err := LoadSession(root, "other", otherID)
+	if err != nil || finished.Summary.Aborted {
+		t.Fatalf("explicit session recovery failed: %v", err)
+	}
+	finalizeOrphanedSession(root, "../outside")
+	finalizeOrphanedSession(root, "")
+	finalizeOrphanedSession(filepath.Join(root, "missing"), id)
+	finalizeOrphanedSessionForRepo(filepath.Join(root, "missing"), repoDir, "")
+}

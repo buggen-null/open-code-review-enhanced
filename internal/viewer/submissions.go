@@ -151,22 +151,22 @@ func validBranchName(branch string) bool {
 
 func validateSubmission(in ReviewSubmission) error {
 	if strings.TrimSpace(in.GitURL) == "" {
-		return fmt.Errorf("Git 仓库地址不能为空")
+		return fmt.Errorf("Git 仓库地址不能为空") // allow-non-english: preserve enhanced Chinese user-facing text
 	}
 	if !validGitURL(in.GitURL) {
-		return fmt.Errorf("Git 仓库地址格式不正确，请使用 HTTP(S)、SSH 或 user@host:path 格式")
+		return fmt.Errorf("Git 仓库地址格式不正确，请使用 HTTP(S)、SSH 或 user@host:path 格式") // allow-non-english: preserve enhanced Chinese user-facing text
 	}
 	if !validBranchName(in.TargetBranch) {
-		return fmt.Errorf("审核分支 %q 格式不正确，请填写合法的 Git 分支名", in.TargetBranch)
+		return fmt.Errorf("审核分支 %q 格式不正确，请填写合法的 Git 分支名", in.TargetBranch) // allow-non-english: preserve enhanced Chinese user-facing text
 	}
 	if !validBranchName(in.BaseBranch) {
-		return fmt.Errorf("对比分支 %q 格式不正确，请填写合法的 Git 分支名", in.BaseBranch)
+		return fmt.Errorf("对比分支 %q 格式不正确，请填写合法的 Git 分支名", in.BaseBranch) // allow-non-english: preserve enhanced Chinese user-facing text
 	}
 	if in.SubmittedBy == "" || len(in.SubmittedBy) > 120 || strings.ContainsAny(in.SubmittedBy, "\r\n") {
-		return fmt.Errorf("提交人不能为空，且不能超过 120 个字符")
+		return fmt.Errorf("提交人不能为空，且不能超过 120 个字符") // allow-non-english: preserve enhanced Chinese user-facing text
 	}
 	if in.ResumeSessionID != "" && !sessionIDRE.MatchString(in.ResumeSessionID) {
-		return fmt.Errorf("恢复会话 ID 格式不正确")
+		return fmt.Errorf("恢复会话 ID 格式不正确") // allow-non-english: preserve enhanced Chinese user-facing text
 	}
 	return nil
 }
@@ -188,7 +188,7 @@ func (q *reviewQueue) submit(item ReviewSubmission) error {
 		pathPart = strings.ReplaceAll(pathPart, "\\", "/")
 		name := strings.TrimSuffix(filepath.Base(pathPart), ".git")
 		if name == "." || name == "" || name == string(filepath.Separator) {
-			return fmt.Errorf("无法从 Git 仓库地址推断代码目录")
+			return fmt.Errorf("无法从 Git 仓库地址推断代码目录") // allow-non-english: preserve enhanced Chinese user-facing text
 		}
 		item.RepoDir = filepath.Join(q.repoRoot, name)
 	}
@@ -420,9 +420,9 @@ func (q *reviewQueue) run(ctx context.Context, item ReviewSubmission) {
 			}
 			q.mu.Unlock()
 			if active {
-				message := "审核任务已超时"
+				message := "审核任务已超时" // allow-non-english: preserve enhanced Chinese user-facing text
 				if errors.Is(ctx.Err(), context.Canceled) {
-					message = "审核任务被取消"
+					message = "审核任务被取消" // allow-non-english: preserve enhanced Chinese user-facing text
 				}
 				q.update(item.ID, "failed", item.SessionID, message)
 				finalizeOrphanedSessionForRepo(filepath.Join(q.repoRoot, "..", "sessions"), item.RepoDir, item.SessionID)
@@ -462,12 +462,12 @@ func (q *reviewQueue) run(ctx context.Context, item ReviewSubmission) {
 	}
 	remote, err := runTaskCommandOutput(ctx, "git", "-C", item.RepoDir, "remote", "get-url", "origin")
 	if err != nil {
-		fail(fmt.Errorf("无法读取代码目录的 Git 远程地址：%w", err))
+		fail(fmt.Errorf("无法读取代码目录的 Git 远程地址：%w", err)) // allow-non-english: preserve enhanced Chinese user-facing text
 		return
 	}
 	if !sameGitURL(string(remote), item.GitURL) {
 		if err := runTaskCommand(ctx, "git", "-C", item.RepoDir, "remote", "set-url", "origin", item.GitURL); err != nil {
-			fail(fmt.Errorf("无法更新 Git 远程地址，请确认代码目录权限：%w", err))
+			fail(fmt.Errorf("无法更新 Git 远程地址，请确认代码目录权限：%w", err)) // allow-non-english: preserve enhanced Chinese user-facing text
 			return
 		}
 	}
@@ -896,7 +896,7 @@ func handleCancelReviewSubmission(w http.ResponseWriter, r *http.Request, q *rev
 func handleDeleteReviewSubmission(w http.ResponseWriter, r *http.Request, q *reviewQueue, id string) {
 	setNoStore(w)
 	if !sessionIDRE.MatchString(id) || !q.remove(id) {
-		http.Error(w, "任务只能在结束后删除", http.StatusConflict)
+		http.Error(w, "任务只能在结束后删除", http.StatusConflict) // allow-non-english: preserve enhanced Chinese user-facing text
 		return
 	}
 	http.Redirect(w, r, tasksRedirectPath(r), http.StatusSeeOther)

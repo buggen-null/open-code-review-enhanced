@@ -109,6 +109,16 @@
         if (sizeControl) sizeControl.addEventListener("change", () => { pageSize = Number(sizeControl.value); render(1); });
         render();
 
-        return { refresh: () => render(1) };
+        return { refresh: () => render(1), reset: () => render(1) };
     };
+    document.querySelectorAll("[data-pagination-source]").forEach((source) => {
+        const pager = source.nextElementSibling;
+        if (!pager || !pager.matches(".pagination")) return;
+        const numbers = pager.querySelector(".page-numbers");
+        const selector = source.dataset.paginationItemSelector || "[data-pagination-item]";
+        const rows = Array.from(source.querySelectorAll(selector));
+        if (!numbers || rows.length === 0) return;
+        const pageSize = Number(source.dataset.paginationPageSize) || 20;
+        ocrPager({ rows, pager, numbers, pageSize });
+    });
 })();

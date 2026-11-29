@@ -3,7 +3,6 @@ name: Release
 on:
   push:
     tags: ['v*']
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,7 +12,7 @@ jobs:
     runs-on: self-hosted
     timeout-minutes: 15
     container:
-      image: golang:1.26.6
+      image: golang:1.26.11
       options: --cpus=2
     strategy:
       matrix:
@@ -31,7 +30,7 @@ jobs:
           - goos: windows
             goarch: arm64
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Trust workspace
         run: git config --global --replace-all safe.directory '*'
@@ -53,7 +52,7 @@ jobs:
           go build -ldflags "${LD_FLAGS}" -o "${BIN_NAME}" ./cmd/opencodereview
           echo "bin_name=${BIN_NAME}" >> $GITHUB_ENV
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: binary-${{ matrix.goos }}-${{ matrix.goarch }}
           path: ${{ env.bin_name }}
@@ -72,7 +71,7 @@ jobs:
       - name: Install git
         run: apt-get update && apt-get install -y git
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -117,16 +116,16 @@ jobs:
           {
             echo "body<<RELEASE_NOTES_EOF"
             if [ -n "$FEATS" ]; then
-              printf '## 🚀 Features\n\n%s\n' "$FEATS"
+              printf '## Features\n\n%s\n' "$FEATS"
             fi
             if [ -n "$FIXES" ]; then
-              printf '## 🐛 Bug Fixes\n\n%s\n' "$FIXES"
+              printf '## Bug Fixes\n\n%s\n' "$FIXES"
             fi
             if [ -n "$REFACTORS" ]; then
-              printf '## 🔧 Refactoring\n\n%s\n' "$REFACTORS"
+              printf '## Refactoring\n\n%s\n' "$REFACTORS"
             fi
             if [ -n "$DOCS" ]; then
-              printf '## 📖 Documentation\n\n%s\n' "$DOCS"
+              printf '## Documentation\n\n%s\n' "$DOCS"
             fi
             if [ -n "$OTHERS" ]; then
               printf '## Other Changes\n\n%s\n' "$OTHERS"
@@ -137,7 +136,7 @@ jobs:
             echo "RELEASE_NOTES_EOF"
           } >> "$GITHUB_OUTPUT"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: binary-*
           merge-multiple: true
@@ -146,15 +145,16 @@ jobs:
         run: sha256sum opencodereview-* | sort > sha256sum.txt
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228 # v3.0.2
         with:
           body: ${{ steps.notes.outputs.body }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             opencodereview-*
             sha256sum.txt
 
       - name: Attest release artifacts
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             opencodereview-*
@@ -162,14 +162,15 @@ jobs:
 
   npm-publish:
     needs: release
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
-      image: node:24
+      image: node:24.22.1
     permissions:
       contents: read
+      id-token: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Trust workspace
         run: git config --global --replace-all safe.directory '*'
@@ -177,7 +178,7 @@ jobs:
       - name: Install jq
         run: apt-get update && apt-get install -y jq
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: binary-*
           merge-multiple: true
@@ -189,6 +190,8 @@ jobs:
 
       - name: Test POSIX installer permissions
         run: npm run test:install
+      - name: Validate upstream release version
+        run: node scripts/release-version.js "${GITHUB_REF_NAME#v}"
 
       - name: Publish platform packages
         run: |
@@ -241,12 +244,10 @@ jobs:
             if [ "$already" = "$VERSION" ]; then
               echo "Skip: ${pkg_name}@${VERSION} already published"
             else
-              npm publish "$pkg_dir" --access public
+              npm publish "$pkg_dir" --access public --provenance --tag upstream
               echo "Published: ${pkg_name}@${VERSION}"
             fi
           done
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Inject version and optionalDependencies
         run: |
@@ -264,8 +265,6 @@ jobs:
           if [ "$already" = "$VERSION" ]; then
             echo "Skip: ${pkg_name}@${VERSION} already published"
           else
-            npm publish --access public
+            npm publish --access public --provenance --tag upstream
             echo "Published: ${pkg_name}@${VERSION}"
           fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

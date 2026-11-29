@@ -32,7 +32,7 @@ const (
 )
 
 // TestExportSession_SelfContained is the whole point of the feature: the page
-// must render offline, so both /static/ assets have to arrive inlined and
+// must render offline, so all /static/ assets have to arrive inlined and
 // correctly typed. A plain string in <style>/<script> is what html/template
 // rejects - it renders the literal ZgotmplZ for CSS and a JSON-escaped string
 // literal (\u003c, never a bare <) for JS - so asserting on real asset content
@@ -49,11 +49,14 @@ func TestExportSession_SelfContained(t *testing.T) {
 
 	for _, want := range []string{
 		"--font: -apple-system",                 // style.css:5, inlined verbatim
+		"ocrArrowScroll",                        // a11y.js, inlined before pager.js
+		"window.ocrPager",                       // pager.js, inlined before session.js
 		`'<code class="inline-code">$1</code>'`, // session.js:17, inlined verbatim
 		`<span class="crumb">proj</span>`,       // the repo breadcrumb, de-linked
 		// the shared nav-brand partial, logo included, de-linked
 		`<span class="nav-brand"><span class="brand-icon" aria-hidden="true"><svg`,
-		"sess1", // the session itself rendered
+		"window.ocrArrowScroll", // a11y.js, which export.go prepends ahead of session.js
+		"sess1",                 // the session itself rendered
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("export missing %q", want)
@@ -103,18 +106,18 @@ func TestExportSession_Variants(t *testing.T) {
 		},
 		{
 			// The heading, not the bare phrase: the inlined stylesheet carries
-			// a "Review Comments Section" comment of its own, so a substring
+			// a "审核问题 Section" comment of its own, so a substring // allow-non-english: localized viewer regression assertion
 			// assertion on the page body has to pin the template's own form.
 			name:    "session without comments omits the findings section",
 			lines:   []string{fixtureStart, fixtureRequest, fixtureResponse, fixtureEnd},
-			notWant: []string{"<h3>Review Comments"},
+			notWant: []string{"<h2>审核问题"}, // allow-non-english: localized viewer regression assertion
 		},
 		{
 			// Keeps the notWant above honest: the heading it pins must still
 			// render when there are findings.
 			name:  "session with comments renders the findings section",
 			lines: []string{fixtureStart, fixtureComment, fixtureEnd},
-			want:  []string{`<h3>Review Comments <span class="findings-count">(1 findings)</span></h3>`, "possible nil dereference"},
+			want:  []string{`<h2>审核问题 <span class="findings-count">（1 条）</span></h2>`, "possible nil dereference"}, // allow-non-english: localized viewer regression assertion
 		},
 		{
 			name:  "session_start only still renders",
@@ -183,11 +186,13 @@ func TestExportSession_Errors(t *testing.T) {
 // TestEmbeddedAssetsHaveNoTerminators is the static half of the inlining
 // contract. template.CSS and template.JS pass their contents through
 // unescaped, so an asset containing "</style" or "</script" would break out of
-// the tag it was inlined into. Both are compile-time embedded, so checking
-// them here is cheaper and stricter than a runtime guard.
+// the tag it was inlined into. The assets are compile-time embedded, so
+// checking them here is cheaper and stricter than a runtime guard.
 func TestEmbeddedAssetsHaveNoTerminators(t *testing.T) {
 	for _, tt := range []struct{ path, terminator string }{
 		{"static/style.css", "</style"},
+		{"static/a11y.js", "</script"},
+		{"static/pager.js", "</script"},
 		{"static/session.js", "</script"},
 	} {
 		t.Run(tt.path, func(t *testing.T) {

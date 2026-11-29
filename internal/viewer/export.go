@@ -8,13 +8,12 @@ import (
 	"fmt"
 	"html/template"
 	"io"
-	"path/filepath"
 )
 
 // ExportSession renders one persisted session as a single self-contained HTML
 // document and writes it to out. It is the offline counterpart of the viewer's
 // GET /r/{repo}/{sessionID} handler: the same template and the same data, with
-// both /static/ assets inlined so the result opens over file:// with no network
+// all /static/ assets inlined so the result opens over file:// with no network
 // access at all.
 //
 // The two assets are handed to the template as template.CSS and template.JS
@@ -51,7 +50,7 @@ func ExportSessionWithLanguage(out io.Writer, root, encodedRepo, sessionID, lang
 	if err != nil {
 		return fmt.Errorf("read embedded a11y script: %w", err)
 	}
-	js, err := assets.ReadFile("static/session.js")
+	sessionJS, err := assets.ReadFile("static/session.js")
 	if err != nil {
 		return fmt.Errorf("read embedded script: %w", err)
 	}
@@ -67,25 +66,28 @@ func ExportSessionWithLanguage(out io.Writer, root, encodedRepo, sessionID, lang
 	if err != nil {
 		return fmt.Errorf("read embedded pager: %w", err)
 	}
-	js = []byte("localStorage.setItem('ocr-viewer-language', '" + language + "');\n" + string(languageJS) + "\n" + string(pager) + "\n" + string(a11y) + "\n" + string(js) + "\n" + string(actions))
+	js := []byte("localStorage.setItem('ocr-viewer-language', '" + language + "');\n" + string(languageJS) + "\n" + string(pager) + "\n" + string(a11y) + "\n" + string(sessionJS) + "\n" + string(actions))
 
 	tmpl, err := parseTemplate("session.html")
 	if err != nil {
 		return fmt.Errorf("parse session template: %w", err)
 	}
 
-	// Same display name the live handler derives, so the exported page and the
-	// served one carry an identical breadcrumb.
-	name := filepath.Base(vs.Summary.CWD)
-	if name == "." || name == "" {
-		name = encodedRepo
+	var analysis *analysisPage
+	if vs.Summary.AnalysisEnabled {
+		directory, err := openAnalysis(root, encodedRepo, sessionID)
+		if err == nil {
+			defer directory.Close()
+		}
+		page := readAnalysis(directory, sessionID)
+		analysis = &page
 	}
-
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, sessionPageData{
 		EncodedRepo: encodedRepo,
-		RepoName:    name,
+		RepoName:    sessionRepoName(vs.Summary.CWD, encodedRepo),
 		Session:     vs,
+		Analysis:    analysis,
 		Static:      true,
 		InlineCSS:   template.CSS(css),
 		InlineJS:    template.JS(js),

@@ -184,7 +184,7 @@ func TestChecksumFilenameNoVersion(t *testing.T) {
 
 func TestURLPatternHTTPS(t *testing.T) {
 	pkg := loadPackageJSON(t)
-	if !strings.HasPrefix(pkg.OcrConfig.URLPattern, "https://github.com/Jaye-Tao/open-code-review-enhanced/releases/download/") {
+	if !strings.HasPrefix(pkg.OcrConfig.URLPattern, "https://github.com/buggen-null/open-code-review-enhanced/releases/download/") {
 		t.Errorf("urlPattern should point to GitHub releases via HTTPS, got %q", pkg.OcrConfig.URLPattern)
 	}
 }

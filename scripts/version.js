@@ -27,6 +27,20 @@ function semverGt(a, b) {
   const aPre = aWithoutBuild.includes("-");
   const bPre = bWithoutBuild.includes("-");
   if (bPre && !aPre) return true;
+  if (aPre && !bPre) return false;
+  if (!aPre) return false;
+  const aa = aWithoutBuild.slice(aWithoutBuild.indexOf("-") + 1).split(".");
+  const bb = bWithoutBuild.slice(bWithoutBuild.indexOf("-") + 1).split(".");
+  for (let i = 0; i < Math.max(aa.length, bb.length); i++) {
+    if (aa[i] === undefined) return false;
+    if (bb[i] === undefined) return true;
+    if (aa[i] === bb[i]) continue;
+    const an = /^[0-9]+$/.test(aa[i]);
+    const bn = /^[0-9]+$/.test(bb[i]);
+    if (an && bn) return BigInt(aa[i]) > BigInt(bb[i]);
+    if (an !== bn) return !an;
+    return aa[i] > bb[i];
+  }
   return false;
 }
 

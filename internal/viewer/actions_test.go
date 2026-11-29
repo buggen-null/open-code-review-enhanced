@@ -6,6 +6,7 @@ package viewer
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -131,7 +132,7 @@ func TestMarkdownExport(t *testing.T) {
 	if err := ExportSessionMarkdownWithLanguage(&out, root, "myrepo", "s1", "zh-CN"); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"# 代码审核报告", "## 摘要", "## 问题", "路径："} {
+	for _, want := range []string{"# 代码审核报告", "## 摘要", "## 问题", "路径："} { // allow-non-english: localized viewer regression assertion
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("Chinese export missing %q", want)
 		}
@@ -150,7 +151,7 @@ func TestMarkdownExport(t *testing.T) {
 	r.Header.Set("Accept-Language", "en-US")
 	rr = httptest.NewRecorder()
 	mux.ServeHTTP(rr, r)
-	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "# 代码审核报告") {
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "# 代码审核报告") { // allow-non-english: localized viewer regression assertion
 		t.Fatalf("Chinese HTTP export = %d: %s", rr.Code, rr.Body.String())
 	}
 	rr = httptest.NewRecorder()
@@ -191,10 +192,10 @@ func TestEnhancedCompareAndSessionPages(t *testing.T) {
 		path  string
 		wants []string
 	}{
-		{"/r/myrepo/compare?before=s1&after=s2", []string{"处理建议", "Fix first", "未修复问题", "疑似已修复", "data-copy-path=", "审核后覆盖"}},
-		{"/r/myrepo/compare?before=s1&after=legacy", []string{"Legacy session has no coverage manifest"}},
+		{"/r/myrepo/compare?before=s1&after=s2", []string{"处理建议", "优先修复", "未修复问题", "疑似已修复", "data-copy-path=", "个文件已完成复查"}}, // allow-non-english: localized viewer regression assertion
+		{"/r/myrepo/compare?before=s1&after=legacy", []string{"审核后会话没有覆盖记录"}},                                               // allow-non-english: localized viewer regression assertion
 		{"/r/myrepo", []string{"name=\"before\"", "name=\"after\"", "data-delete-session=", "/export.md"}},
-		{"/r/myrepo/s1", []string{"导出 Markdown", "删除会话", "data-copy-path=", "title=\"a.go\""}},
+		{"/r/myrepo/s1", []string{`<option value="md">Markdown</option>`, "删除会话", "data-copy-path=", "title=\"a.go\""}}, // allow-non-english: localized viewer regression assertion
 	} {
 		rr := httptest.NewRecorder()
 		mux.ServeHTTP(rr, httptest.NewRequest("GET", tc.path, nil))
@@ -206,5 +207,40 @@ func TestEnhancedCompareAndSessionPages(t *testing.T) {
 				t.Errorf("%s missing %q", tc.path, want)
 			}
 		}
+	}
+}
+
+func TestRepositoryDeletionPreservesSiblingHistory(t *testing.T) {
+	for _, confirmed := range []bool{false, true} {
+		t.Run(fmt.Sprint(confirmed), func(t *testing.T) {
+			root := compareFixture(t)
+			sibling := filepath.Join(root, "sibling")
+			if err := os.Mkdir(sibling, 0700); err != nil {
+				t.Fatal(err)
+			}
+			sentinel := filepath.Join(sibling, "keep.jsonl")
+			writeJSONL(t, sentinel, `{"type":"session_start"}`)
+			req := httptest.NewRequest(http.MethodDelete, "/r/myrepo/delete", nil)
+			req.Header.Set("Origin", "http://example.com")
+			if confirmed {
+				req.Header.Set("X-OCR-Confirm", "delete")
+			}
+			out := httptest.NewRecorder()
+			handleDeleteRepository(out, req, root, "myrepo", nil)
+			want := http.StatusForbidden
+			if confirmed {
+				want = http.StatusNoContent
+			}
+			if out.Code != want {
+				t.Fatalf("status = %d, body = %s", out.Code, out.Body.String())
+			}
+			_, err := os.Stat(filepath.Join(root, "myrepo"))
+			if confirmed != os.IsNotExist(err) {
+				t.Fatalf("repository deletion state = %v", err)
+			}
+			if _, err := os.Stat(sentinel); err != nil {
+				t.Fatalf("sibling history changed: %v", err)
+			}
+		})
 	}
 }

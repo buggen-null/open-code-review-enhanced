@@ -1,6 +1,6 @@
 {
   "name": "open-code-review-enhanced",
-  "version": "2.1.1",
+  "version": "2.1.2-upstream.1.14.4",
   "description": "AI code review CLI with Chinese workflows, web review tasks, session comparisons and report exports",
   "bin": {
     "ocr": "bin/ocr.js"
@@ -47,11 +47,12 @@
     "docs/i18n/README.ja-JP.md",
     "docs/i18n/README.ko-KR.md",
     "docs/i18n/README.ru-RU.md",
-    "docs/release-notes-2.1.1.md"
+    "docs/release-notes-2.1.1.md",
+    "docs/release-notes-2.1.2-upstream.1.14.4.md"
   ],
   "scripts": {
     "postinstall": "node scripts/install.js",
-    "test:github-actions": "node scripts/github-actions/post-review-comments.test.js && node scripts/github-actions/check-translation-sync.test.js && node scripts/github-actions/action-contract.test.js && node scripts/github-actions/check-plugin-contract.test.js",
+    "test:github-actions": "node scripts/github-actions/post-review-comments.test.js && node scripts/github-actions/check-translation-sync.test.js && node scripts/github-actions/action-contract.test.js && node scripts/github-actions/check-plugin-contract.test.js && node scripts/github-actions/release-contract.test.js && node scripts/github-actions/check-pr-commit-policy.test.js",
     "test:viewer": "node --test scripts/viewer-actions.test.mjs scripts/viewer-marks.test.mjs",
     "test:update": "node scripts/version.test.js",
     "test:install": "node scripts/install.test.js",
@@ -62,25 +63,31 @@
     "url": "git+https://github.com/buggen-null/open-code-review-enhanced.git"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "tag": "upstream"
   },
   "ocrConfig": {
     "urlPattern": "https://github.com/buggen-null/open-code-review-enhanced/releases/download/v{version}/opencodereview-{os}-{arch}",
-    "checksumPattern": "https://github.com/buggen-null/open-code-review-enhanced/releases/download/v{version}/sha256sum.txt"
+    "checksumPattern": "https://github.com/buggen-null/open-code-review-enhanced/releases/download/v{version}/sha256sum.txt",
+    "upstream": {
+      "repository": "https://github.com/alibaba/open-code-review",
+      "version": "1.14.4",
+      "commit": "f73addb621d6e64da9ee852c2499bcd82eaa2214"
+    }
   },
   "optionalDependencies": {
-    "open-code-review-enhanced-darwin-arm64": "2.1.1",
-    "open-code-review-enhanced-darwin-x64": "2.1.1",
-    "open-code-review-enhanced-linux-arm64": "2.1.1",
-    "open-code-review-enhanced-linux-x64": "2.1.1",
-    "open-code-review-enhanced-win32-arm64": "2.1.1",
-    "open-code-review-enhanced-win32-x64": "2.1.1"
+    "open-code-review-enhanced-darwin-arm64": "2.1.2-upstream.1.14.4",
+    "open-code-review-enhanced-darwin-x64": "2.1.2-upstream.1.14.4",
+    "open-code-review-enhanced-linux-arm64": "2.1.2-upstream.1.14.4",
+    "open-code-review-enhanced-linux-x64": "2.1.2-upstream.1.14.4",
+    "open-code-review-enhanced-win32-arm64": "2.1.2-upstream.1.14.4",
+    "open-code-review-enhanced-win32-x64": "2.1.2-upstream.1.14.4"
   },
   "engines": {
     "node": ">=14"
   },
   "license": "Apache-2.0",
-  "homepage": "https://github.com/buggen-null/open-code-review-enhanced/blob/v2.1.1/README.md",
+  "homepage": "https://github.com/buggen-null/open-code-review-enhanced/blob/dev_open/README.md",
   "bugs": {
     "url": "https://github.com/buggen-null/open-code-review-enhanced/issues"
   },

@@ -1,3 +1,5 @@
+> 本地上游集成版本（尚未发布）：`2.1.2-upstream.1.14.4`。在 `dev_open` 上将增强版 `2.1.1` 与 Alibaba `v1.14.4` 集成，保留中文工作台、进度、归属及导出增强，新增可选行为与影响分析和上游可靠性修复。后续沿用 `<增强版本>-upstream.<上游版本>`，npm 标签为 `upstream`；不覆盖 `latest`。移除了旧 `--tools` 参数。 [Release notes](../release-notes-2.1.2-upstream.1.14.4.md).
+
 # Open Code Review Enhanced · 中文增强版
 
 **在命令行 AI 代码审查的基础上，补充中文使用体验、网页审查任务管理和结果跟踪。**

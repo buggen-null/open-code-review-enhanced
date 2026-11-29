@@ -14,7 +14,7 @@ func TestValidGitURLAcceptsHTTP(t *testing.T) {
 }
 
 func TestValidBranchNameAcceptsUnicode(t *testing.T) {
-	if !validBranchName("dev_0810_分销升级") {
+	if !validBranchName("dev_0810_分销升级") { // allow-non-english: localized viewer regression assertion
 		t.Fatal("validBranchName rejected a Unicode branch name")
 	}
 }
@@ -26,7 +26,7 @@ func TestValidateSubmissionReportsInvalidBranch(t *testing.T) {
 		BaseBranch:   "main",
 		SubmittedBy:  "reviewer",
 	}
-	if err := validateSubmission(item); err == nil || err.Error() != `审核分支 "feature name" 格式不正确，请填写合法的 Git 分支名` {
+	if err := validateSubmission(item); err == nil || err.Error() != `审核分支 "feature name" 格式不正确，请填写合法的 Git 分支名` { // allow-non-english: localized viewer regression assertion
 		t.Fatalf("validateSubmission() error = %v", err)
 	}
 }

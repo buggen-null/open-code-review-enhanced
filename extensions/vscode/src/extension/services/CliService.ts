@@ -8,6 +8,12 @@ import { CliResult, CliRunOptions, EnvCheckResult, LogLine } from '@shared/types
 import { buildReviewArgs, extractCliError, parseCliResult, parseLogLine } from './cliParse';
 import { getShellEnv, resolveBin } from './shellEnv';
 
+class CliExitError extends Error {
+  constructor(readonly code: number | null, readonly stdout: string, message: string) {
+    super(message);
+  }
+}
+
 export class CliService {
   private current: ReturnType<typeof spawn> | null = null;
   private envCache: { env: EnvCheckResult; at: number } | null = null;
@@ -135,23 +141,35 @@ export class CliService {
       proc.on('close', (code) => {
         this.current = null;
         if (code === 0) { resolve(stdout); return; }
-        reject(new Error(extractCliError(stderr) || `CLI exited with code ${code}`));
+        reject(new CliExitError(code, stdout, extractCliError(stderr) || `CLI exited with code ${code}`));
       });
     });
   }
 
   async review(opts: CliRunOptions, cwd: string, onLog: (l: LogLine) => void): Promise<CliResult> {
-    const stdout = await this.runRaw(buildReviewArgs(opts), cwd, onLog);
+    let stdout: string;
+    try {
+      stdout = await this.runRaw(buildReviewArgs(opts), cwd, onLog);
+    } catch (error) {
+      if (!(error instanceof CliExitError) || error.code !== 1) throw error;
+      let result: CliResult;
+      try {
+        result = parseCliResult(error.stdout);
+      } catch {
+        throw error;
+      }
+      if (result.status !== 'partial') throw error;
+      return { ...result, executionError: error.message };
+    }
     return parseCliResult(stdout);
   }
 
-  async testConnection(options?: { configPath?: string; home?: string }): Promise<{ ok: boolean; message?: string }> {
+  async testConnection(options?: { home?: string }): Promise<{ ok: boolean; message?: string }> {
     const envExtra: Record<string, string> = {};
     if (options?.home) {
       envExtra.HOME = options.home;
       if (process.platform === 'win32') envExtra.USERPROFILE = options.home;
     }
-    if (options?.configPath) envExtra.OCR_CONFIG_PATH = options.configPath;
     const env = Object.keys(envExtra).length > 0 ? envExtra : undefined;
     try {
       await this.runRaw(['llm', 'test'], process.cwd(), () => {}, env);
