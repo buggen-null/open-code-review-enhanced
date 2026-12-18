@@ -23,16 +23,17 @@ import (
 	"time"
 
 	"github.com/alibaba/open-code-review/internal/model"
+	"github.com/alibaba/open-code-review/internal/ocrhome"
 	"github.com/alibaba/open-code-review/internal/session"
 )
 
 // SessionsRoot returns the root directory where session JSONL files are stored.
 func SessionsRoot() (string, error) {
-	home, err := os.UserHomeDir()
+	home, err := ocrhome.Dir()
 	if err != nil {
-		return "", fmt.Errorf("resolve home dir: %w", err)
+		return "", fmt.Errorf("resolve OCR home: %w", err)
 	}
-	return filepath.Join(home, ".opencodereview", "sessions"), nil
+	return filepath.Join(home, "sessions"), nil
 }
 
 // RepoInfo represents a discovered repository from the sessions directory.
@@ -108,6 +109,7 @@ type SessionSummary struct {
 	ActiveCount      int
 	LLMFailures      int
 	CommentCount     int
+	Running          bool
 	Aborted          bool
 	Legacy           bool
 	TerminalState    string
@@ -141,7 +143,7 @@ func (s SessionSummary) ProgressPercent() int {
 		}
 		return done * 100 / total
 	}
-	if s.hasProgressTotal && s.SelectedCount > 0 && s.Aborted {
+	if s.hasProgressTotal && s.SelectedCount > 0 && (s.Aborted || s.Running) {
 		done := s.CompletedCount + s.ReusedCount + s.FailedCount + s.WaivedCount
 		active := min(s.ActiveCount, max(s.SelectedCount-done, 0))
 		if done >= s.SelectedCount {
@@ -168,7 +170,7 @@ func (s SessionSummary) ProgressPercent() int {
 		total = s.SelectedCount
 	}
 	if total == 0 {
-		if s.Aborted {
+		if s.Aborted || s.Running {
 			// An active session without a persisted denominator cannot yield a
 			// meaningful percentage. Item records alone must not turn into 100%.
 			return 0
@@ -188,7 +190,7 @@ func (s SessionSummary) ProgressPercent() int {
 	if done > total {
 		done = total
 	}
-	if s.Aborted && s.ActiveCount > 0 {
+	if (s.Aborted || s.Running) && s.ActiveCount > 0 {
 		active := min(s.ActiveCount, max(total-done, 0))
 		if done >= total {
 			return 100
@@ -273,20 +275,23 @@ func ListSessions(root, encodedRepo string) ([]SessionSummary, error) {
 // peekSession reads the first record, all review_item records (for comment
 // count), and the last record of a JSONL file.
 func peekSession(path string) (SessionSummary, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return SessionSummary{}, err
-	}
-	defer f.Close()
-
 	summary := SessionSummary{Aborted: true}
+	var err error
+	summary.Running, summary.Aborted, err = session.ReadWithLiveness(path, func(reader io.Reader) (bool, error) {
+		readErr := peekRecords(reader, &summary)
+		return !summary.Aborted, readErr
+	})
+	return summary, err
+}
+
+func peekRecords(reader io.Reader, summary *SessionSummary) error {
 	var lastLine []byte
 	readFiles := make(map[string]struct{})
 	requestedPaths := make(map[string]struct{})
 	activeItems := make(map[string]struct{})
 	startedItemsSeen := false
 	metadataRead := false
-	readErr := readJSONLLines(f, func(line []byte) {
+	readErr := readJSONLLines(reader, func(line []byte) {
 		lastLine = line
 
 		var rec map[string]any
@@ -295,15 +300,15 @@ func peekSession(path string) (SessionSummary, error) {
 		}
 		typ, _ := rec["type"].(string)
 		if !metadataRead && typ == "session_start" {
-			applySessionStart(&summary, rec)
+			applySessionStart(summary, rec)
 			metadataRead = true
 		}
 		if typ == "review_progress" {
-			applyReviewProgress(&summary, rec)
+			applyReviewProgress(summary, rec)
 		}
 		if typ == "review_item_started" {
 			startedItemsSeen = true
-			applyStartedItems(&summary, activeItems, rec)
+			applyStartedItems(summary, activeItems, rec)
 		}
 		if typ == "llm_request" {
 			path, _ := rec["filePath"].(string)
@@ -317,9 +322,9 @@ func peekSession(path string) (SessionSummary, error) {
 		// type name would mistake an LLM response containing that text for a
 		// completed file and inflate the percentage.
 		if isReviewItemRecord(typ) {
-			finishActiveItem(&summary, activeItems, rec)
+			finishActiveItem(summary, activeItems, rec)
 			if addReviewedFile(readFiles, rec) {
-				countReviewItem(&summary, typ)
+				countReviewItem(summary, typ)
 			}
 			if comments, ok := rec["comments"].([]any); ok {
 				summary.CommentCount += len(comments)
@@ -331,7 +336,7 @@ func peekSession(path string) (SessionSummary, error) {
 		var rec map[string]any
 		if err := json.Unmarshal(lastLine, &rec); err == nil {
 			if typ, _ := rec["type"].(string); typ == "session_end" {
-				applySessionEnd(&summary, rec)
+				applySessionEnd(summary, rec)
 			}
 		}
 	}
@@ -345,7 +350,7 @@ func peekSession(path string) (SessionSummary, error) {
 	if !summary.Aborted && summary.RunManifest == nil && !summary.hasProgressTotal && summary.FileCount < summary.FilesReadCount {
 		summary.FileCount = summary.FilesReadCount
 	}
-	if summary.Aborted && summary.RunManifest == nil && !summary.hasProgressTotal && summary.FileCount == 0 {
+	if (summary.Running || summary.Aborted) && summary.RunManifest == nil && !summary.hasProgressTotal && summary.FileCount == 0 {
 		// Older sessions did not persist review_progress. Request records still
 		// provide a stable denominator while the review is running.
 		summary.FileCount = len(summary.SelectedPaths)
@@ -358,7 +363,7 @@ func peekSession(path string) (SessionSummary, error) {
 			summary.FileCount = summary.FilesReadCount
 		}
 	}
-	return summary, readErr
+	return readErr
 }
 
 func isReviewItemRecord(typ string) bool {
@@ -781,13 +786,17 @@ func LoadSession(root, encodedRepo, sessionID string) (*ViewSession, error) {
 		return nil, err
 	}
 	path := filepath.Join(root, encodedRepo, sessionID+".jsonl")
-	f, err := os.Open(path) //nolint:gosec // encodedRepo and sessionID are validated by safeSegment above
+	var vs *ViewSession
+	running, aborted, err := session.ReadWithLiveness(path, func(reader io.Reader) (bool, error) {
+		var readErr error
+		vs, readErr = readSession(reader, sessionID)
+		return !vs.Summary.Aborted, readErr
+	})
 	if err != nil {
-		return nil, fmt.Errorf("open session file: %w", err)
+		return nil, err
 	}
-	defer f.Close()
-
-	return readSession(f, sessionID)
+	vs.Summary.Running, vs.Summary.Aborted = running, aborted
+	return vs, nil
 }
 
 func readSession(reader io.Reader, sessionID string) (*ViewSession, error) {

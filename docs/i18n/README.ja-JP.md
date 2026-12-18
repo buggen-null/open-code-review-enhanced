@@ -1,4 +1,4 @@
-> 上流統合テスト版: `2.1.2-upstream.1.14.4`。`dev_open` で拡張版 2.1.1 と Alibaba v1.14.4 を統合し、中国語 UI、進捗、コード帰属、エクスポートを保持します。任意の動作・影響分析と信頼性の修正を追加しました。以降は `<拡張版>-upstream.<上流版>` と npm タグ `upstream` を使用します。旧 `--tools` は削除されています。 [Release notes](../release-notes-2.1.2-upstream.1.14.4.md). `npm install -g open-code-review-enhanced@upstream`
+> 上流統合テスト版：ファイルの除外判定、再試行、レビュー状態を修正。 [`2.1.3-upstream.1.14.14`](../release-notes-2.1.3-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 
 # Open Code Review Enhanced · 拡張版
 

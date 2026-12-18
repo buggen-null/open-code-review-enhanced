@@ -31,14 +31,17 @@ func handleSessionProgress(w http.ResponseWriter, r *http.Request, root, repo, s
 		total = summary.FileCount
 	}
 	duration := summary.DurationSec
-	if summary.Aborted && !summary.Timestamp.IsZero() {
+	if summary.Running && !summary.Timestamp.IsZero() {
 		duration = time.Since(summary.Timestamp).Seconds()
 	}
 	state := summary.TerminalState
 	label := statusLabel(state)
-	if summary.Aborted {
+	if summary.Running {
 		state = "active"
 		label = "审核中" // allow-non-english: localized viewer status label
+	} else if summary.Aborted {
+		state = "aborted"
+		label = statusLabel(state)
 	} else if summary.Legacy || state == "" {
 		state = "legacy"
 		label = statusLabel(state)
@@ -50,7 +53,7 @@ func handleSessionProgress(w http.ResponseWriter, r *http.Request, root, repo, s
 		"processing": summary.ActiveCount,
 		"reused":     summary.ReusedCount,
 		"failed":     summary.FailedCount,
-		"active":     summary.Aborted,
+		"active":     summary.Running,
 		"findings":   summary.CommentCount,
 		"duration":   formatDuration(duration),
 		"state":      state,
@@ -305,7 +308,7 @@ func handleCompareFormat(w http.ResponseWriter, r *http.Request, root, repo stri
 	if av.Summary.RunManifest == nil {
 		warning += legacyCoverageWarning()
 	}
-	if av.Summary.Aborted || av.Summary.FailedCount > 0 || av.Summary.TerminalState == "partial" || av.Summary.TerminalState == "failed" {
+	if av.Summary.Running || av.Summary.Aborted || av.Summary.FailedCount > 0 || av.Summary.TerminalState == "partial" || av.Summary.TerminalState == "failed" {
 		warning += incompleteReviewWarning()
 	}
 	if bv.Summary.Timestamp.After(av.Summary.Timestamp) {

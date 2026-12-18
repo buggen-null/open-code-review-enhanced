@@ -12,7 +12,7 @@ const platforms = fs.readdirSync(path.join(root, "npm")).map(name =>
   require(path.join(root, "npm", name, "package.json")));
 const workflow = fs.readFileSync(path.join(root, ".github/workflows/release.yml"), "utf8");
 validateReleaseVersion(manifest.version, manifest, platforms);
-for (const version of ["2.1.2", "2.1.2-test", "2.1.2-upstream.1.0.0", "02.1.2-upstream.1.14.4"]) {
+for (const version of ["2.1.2", "2.1.2-test", "2.1.3-upstream.1.0.0", "02.1.3-upstream.1.14.14"]) {
   assert.throws(() => validateReleaseVersion(version, manifest, platforms));
 }
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -24,6 +24,7 @@ wrongPlatform[0].publishConfig.tag = "latest";
 assert.throws(() => validateReleaseVersion(manifest.version, manifest, wrongPlatform));
 assert.equal(platforms.length, 6);
 assert.equal((workflow.match(/npm publish.*--tag upstream/g) || []).length, 2);
+assert.ok(manifest.version.startsWith("2.1.3-upstream.1.14.14"));
 assert.ok(workflow.includes('node scripts/release-version.js "${GITHUB_REF_NAME#v}"'));
 assert.ok(workflow.indexOf("Validate upstream release version") < workflow.indexOf("Publish platform packages"));
 assert.match(workflow, /secrets\.NPM_TOKEN/);

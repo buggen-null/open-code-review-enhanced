@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/alibaba/open-code-review/internal/ocrhome"
 	"io"
 	"net"
 	"net/http"
@@ -105,11 +106,11 @@ func newReviewQueue(root string, limit int) (*reviewQueue, error) {
 	if limit < 1 || limit > 32 {
 		return nil, fmt.Errorf("review concurrency must be between 1 and 32")
 	}
-	home, err := os.UserHomeDir()
+	home, err := ocrhome.Dir()
 	if err != nil {
 		return nil, err
 	}
-	repoRoot := filepath.Join(home, ".opencodereview", "repos")
+	repoRoot := filepath.Join(home, "repos")
 	q := &reviewQueue{path: filepath.Join(filepath.Dir(root), "review-submissions.json"), repoRoot: repoRoot, limit: limit, active: make(map[string]context.CancelFunc)}
 	if data, err := os.ReadFile(q.path); err == nil {
 		if err := json.Unmarshal(data, &q.items); err != nil {
@@ -689,6 +690,9 @@ func remoteRef(branch string) string {
 
 func runTaskCommand(ctx context.Context, name string, args ...string) error {
 	cmd := exec.CommandContext(ctx, name, args...)
+	if name == "git" {
+		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never")
+	}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("%s: %s", name, strings.TrimSpace(string(out)))
 	}
@@ -697,6 +701,9 @@ func runTaskCommand(ctx context.Context, name string, args ...string) error {
 
 func runTaskCommandOutput(ctx context.Context, name string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
+	if name == "git" {
+		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never")
+	}
 	return cmd.Output()
 }
 
@@ -811,7 +818,7 @@ func waitForReviewSession(ctx context.Context, repoDir, sessionID string) (ended
 	ticker := time.NewTicker(250 * time.Millisecond)
 	defer ticker.Stop()
 	for {
-		if summary, err := reviewSession.LoadSummary(repoDir, sessionID); err == nil && !summary.Aborted {
+		if summary, err := reviewSession.LoadSummary(repoDir, sessionID); err == nil && !summary.Running && !summary.Aborted {
 			// A partial or skipped session is still a finished audit: its
 			// per-file failures are recorded in the session manifest. Only an
 			// explicit failed terminal state means the audit itself failed.
@@ -830,6 +837,10 @@ func waitForReviewSession(ctx context.Context, repoDir, sessionID string) (ended
 
 func safeTaskError(err error) string {
 	message := strings.TrimSpace(err.Error())
+	lowerMessage := strings.ToLower(message)
+	if strings.Contains(lowerMessage, "terminal prompts disabled") || strings.Contains(lowerMessage, "authentication failed") || strings.Contains(lowerMessage, "could not read username") {
+		return "Git 仓库认证失败：后台任务无法交互式输入账号密码。请为运行 OCR 的系统账号配置 Git 凭据，并确认仓库地址正确。" // allow-non-english: preserve enhanced Chinese user-facing text
+	}
 	if len(message) > 500 {
 		message = message[:500]
 	}

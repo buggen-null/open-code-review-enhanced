@@ -1,4 +1,4 @@
-> 上游集成测试版本：`2.1.2-upstream.1.14.4`。在 `dev_open` 上将增强版 `2.1.1` 与 Alibaba `v1.14.4` 集成，保留中文工作台、进度、归属及导出增强，新增可选行为与影响分析和上游可靠性修复。后续沿用 `<增强版本>-upstream.<上游版本>`，npm 标签为 `upstream`；不覆盖 `latest`。移除了旧 `--tools` 参数。 [Release notes](../release-notes-2.1.2-upstream.1.14.4.md). `npm install -g open-code-review-enhanced@upstream`
+> 上游集成测试版：修正漏审文件、无进展重试及网页会话状态。 [`2.1.3-upstream.1.14.14`](../release-notes-2.1.3-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 
 # Open Code Review Enhanced · 中文增强版
 

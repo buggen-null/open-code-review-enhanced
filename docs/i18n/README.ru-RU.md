@@ -1,4 +1,4 @@
-> Тестовая версия интеграции: `2.1.2-upstream.1.14.4`. Ветка `dev_open` объединяет расширенную версию 2.1.1 и Alibaba v1.14.4, сохраняя китайский интерфейс, прогресс, авторство кода и экспорт. Добавлены необязательный анализ поведения и влияния и исправления надёжности. Формат версий: `<версия расширения>-upstream.<версия источника>`, тег npm: `upstream`. Старый параметр `--tools` удалён. [Release notes](../release-notes-2.1.2-upstream.1.14.4.md). `npm install -g open-code-review-enhanced@upstream`
+> Тестовая версия: исправлены исключения файлов, повторные попытки и состояние проверки. [`2.1.3-upstream.1.14.14`](../release-notes-2.1.3-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 
 # Open Code Review Enhanced · Расширенная версия
 

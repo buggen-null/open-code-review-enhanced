@@ -1,6 +1,6 @@
 {
   "name": "open-code-review-enhanced",
-  "version": "2.1.2-upstream.1.14.4",
+  "version": "2.1.3-upstream.1.14.14",
   "description": "AI code review CLI with Chinese workflows, web review tasks, session comparisons and report exports",
   "bin": {
     "ocr": "bin/ocr.js"
@@ -48,7 +48,8 @@
     "docs/i18n/README.ko-KR.md",
     "docs/i18n/README.ru-RU.md",
     "docs/release-notes-2.1.1.md",
-    "docs/release-notes-2.1.2-upstream.1.14.4.md"
+    "docs/release-notes-2.1.2-upstream.1.14.4.md",
+    "docs/release-notes-2.1.3-upstream.1.14.14.md"
   ],
   "scripts": {
     "postinstall": "node scripts/install.js",
@@ -71,17 +72,17 @@
     "checksumPattern": "https://github.com/buggen-null/open-code-review-enhanced/releases/download/v{version}/sha256sum.txt",
     "upstream": {
       "repository": "https://github.com/alibaba/open-code-review",
-      "version": "1.14.4",
-      "commit": "f73addb621d6e64da9ee852c2499bcd82eaa2214"
+      "version": "1.14.14",
+      "commit": "9cb5ae13aa2a842e0f03e5638e5ac2f00df56931"
     }
   },
   "optionalDependencies": {
-    "open-code-review-enhanced-darwin-arm64": "2.1.2-upstream.1.14.4",
-    "open-code-review-enhanced-darwin-x64": "2.1.2-upstream.1.14.4",
-    "open-code-review-enhanced-linux-arm64": "2.1.2-upstream.1.14.4",
-    "open-code-review-enhanced-linux-x64": "2.1.2-upstream.1.14.4",
-    "open-code-review-enhanced-win32-arm64": "2.1.2-upstream.1.14.4",
-    "open-code-review-enhanced-win32-x64": "2.1.2-upstream.1.14.4"
+    "open-code-review-enhanced-darwin-arm64": "2.1.3-upstream.1.14.14",
+    "open-code-review-enhanced-darwin-x64": "2.1.3-upstream.1.14.14",
+    "open-code-review-enhanced-linux-arm64": "2.1.3-upstream.1.14.14",
+    "open-code-review-enhanced-linux-x64": "2.1.3-upstream.1.14.14",
+    "open-code-review-enhanced-win32-arm64": "2.1.3-upstream.1.14.14",
+    "open-code-review-enhanced-win32-x64": "2.1.3-upstream.1.14.14"
   },
   "engines": {
     "node": ">=14"
