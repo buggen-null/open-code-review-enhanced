@@ -75,6 +75,8 @@ func configuredReviewTaskTimeout() int {
 
 type ReviewSubmission struct {
 	ID              string          `json:"id"`
+	ProfileID       string          `json:"profile_id,omitempty"`
+	ProfileLabel    string          `json:"profile_label,omitempty"`
 	Projects        []reviewProject `json:"projects,omitempty"`
 	GitURL          string          `json:"git_url"`
 	RepoDir         string          `json:"repo_dir"`
@@ -100,6 +102,7 @@ type activeReview struct {
 }
 
 type reviewQueue struct {
+	settings     settingsStore
 	mu           sync.Mutex
 	path         string
 	repoRoot     string
@@ -119,6 +122,9 @@ func newReviewQueue(root string, limit int) (*reviewQueue, error) {
 	}
 	repoRoot := filepath.Join(home, "repos")
 	q := &reviewQueue{path: filepath.Join(filepath.Dir(root), "review-submissions.json"), repoRoot: repoRoot, limit: limit, active: make(map[string]activeReview)}
+	if err := q.settings.load(filepath.Dir(q.path)); err != nil {
+		return nil, err
+	}
 	if data, err := os.ReadFile(q.path); err == nil {
 		if err := json.Unmarshal(data, &q.items); err != nil {
 			return nil, fmt.Errorf("load review submissions: %w", err)
@@ -199,6 +205,18 @@ func validGitURL(raw string) bool {
 func (q *reviewQueue) submit(item ReviewSubmission) error {
 	if err := validateSubmission(item); err != nil {
 		return err
+	}
+	settings := q.settings.get()
+	if item.ProfileID == "server" && settings.DefaultProfile != "" {
+		return errSettingsMissing
+	}
+	cfg, err := settings.forReview(item.ProfileID)
+	if err != nil {
+		return err
+	}
+	item.ProfileID, item.ProfileLabel = "server", ""
+	if len(cfg.Profiles) != 0 {
+		item.ProfileID, item.ProfileLabel = cfg.DefaultProfile, cfg.Profiles[0].Label()
 	}
 	id := make([]byte, 8)
 	if _, err := rand.Read(id); err != nil {
@@ -305,13 +323,13 @@ func (q *reviewQueue) update(id, status, sessionID, message string) {
 		if q.items[i].Status == "cancelled" {
 			return
 		}
-		if q.items[i].Status == "success" || q.items[i].Status == "failed" {
+		if q.items[i].Status == "success" || q.items[i].Status == "incomplete" || q.items[i].Status == "failed" {
 			return
 		}
 		q.items[i].Status = status
 		q.items[i].SessionID = sessionID
 		q.items[i].Error = message
-		if status == "success" || status == "failed" || status == "cancelled" {
+		if status == "success" || status == "incomplete" || status == "failed" || status == "cancelled" {
 			q.items[i].FinishedAt = time.Now()
 			if cancel := q.active[id].cancel; cancel != nil {
 				cancel()
@@ -422,7 +440,11 @@ func (q *reviewQueue) run(ctx context.Context, item ReviewSubmission) {
 				if errors.Is(ctx.Err(), context.Canceled) {
 					message = "审核任务被取消" // allow-non-english: preserve enhanced Chinese user-facing text
 				}
-				q.update(item.ID, "failed", item.SessionID, message)
+				if len(item.Projects) > 0 && item.SessionID != "" {
+					q.update(item.ID, "incomplete", item.SessionID, message)
+				} else {
+					q.update(item.ID, "failed", item.SessionID, message)
+				}
 				finalizeOrphanedSessionForRepo(filepath.Join(q.repoRoot, "..", "sessions"), item.RepoDir, item.SessionID)
 			}
 		}
@@ -431,11 +453,17 @@ func (q *reviewQueue) run(ctx context.Context, item ReviewSubmission) {
 		q.mu.Unlock()
 	}()
 	fail := func(err error) {
-		if errors.Is(ctx.Err(), context.Canceled) {
+		if ctx.Err() != nil {
 			return
 		}
 		q.update(item.ID, "failed", "", safeTaskError(err))
 	}
+	cfg, err := q.settings.get().forReview(item.ProfileID)
+	if err != nil {
+		fail(err)
+		return
+	}
+	ctx = context.WithValue(ctx, settingsKey{}, cfg)
 	from, to := remoteRef(item.BaseBranch), remoteRef(item.TargetBranch)
 	q.update(item.ID, "fetching", "", "")
 	if len(item.Projects) > 0 {
@@ -451,7 +479,7 @@ func (q *reviewQueue) run(ctx context.Context, item ReviewSubmission) {
 			fail(err)
 			return
 		}
-		if err := runTaskCommand(ctx, "git", "-C", item.RepoDir, "fetch", "origin"); err != nil {
+		if err := runRemoteGit(ctx, item.GitURL, "-C", item.RepoDir, "fetch", "origin"); err != nil {
 			fail(fmt.Errorf("git fetch origin failed: %w", err))
 			return
 		}
@@ -483,7 +511,7 @@ func (q *reviewQueue) run(ctx context.Context, item ReviewSubmission) {
 	var discoveredSessionID string
 	var sessionWatcherStarted bool
 	var out []byte
-	out, err, discoveredSessionID = runReviewProcess(ctx, exe, args, item.RepoDir, startedAt, func(id string) {
+	out, err, discoveredSessionID = runReviewProcess(ctx, exe, args, item.RepoDir, startedAt, item.Projects, func(id string) {
 		if id == discoveredSessionID {
 			return
 		}
@@ -492,7 +520,7 @@ func (q *reviewQueue) run(ctx context.Context, item ReviewSubmission) {
 		// Bind the queue item as soon as the session file is created. The
 		// reviewer may continue after its parent process reports an error.
 		q.update(item.ID, "running", id, "")
-		if !sessionWatcherStarted {
+		if !sessionWatcherStarted && len(item.Projects) == 0 {
 			sessionWatcherStarted = true
 			go q.watchReviewSession(ctx, item.ID, item.RepoDir, id)
 		}
@@ -500,11 +528,7 @@ func (q *reviewQueue) run(ctx context.Context, item ReviewSubmission) {
 	if err != nil {
 		if discoveredSessionID != "" {
 			if ended, success := waitForReviewSession(ctx, item.RepoDir, discoveredSessionID); ended {
-				if success {
-					q.update(item.ID, "success", discoveredSessionID, reviewSessionNotice(item.RepoDir, discoveredSessionID))
-				} else {
-					q.update(item.ID, "failed", discoveredSessionID, reviewSessionFailureMessage(item.RepoDir, discoveredSessionID, safeTaskError(err)))
-				}
+				q.finish(item, discoveredSessionID, success, safeTaskError(err))
 				return
 			}
 		}
@@ -517,11 +541,7 @@ func (q *reviewQueue) run(ctx context.Context, item ReviewSubmission) {
 	if err := json.Unmarshal(out, &result); err != nil {
 		if discoveredSessionID != "" {
 			if ended, success := waitForReviewSession(ctx, item.RepoDir, discoveredSessionID); ended {
-				if success {
-					q.update(item.ID, "success", discoveredSessionID, reviewSessionNotice(item.RepoDir, discoveredSessionID))
-				} else {
-					q.update(item.ID, "failed", discoveredSessionID, reviewSessionFailureMessage(item.RepoDir, discoveredSessionID, "could not read review result session ID"))
-				}
+				q.finish(item, discoveredSessionID, success, "could not read review result session ID")
 				return
 			}
 		}
@@ -536,11 +556,7 @@ func (q *reviewQueue) run(ctx context.Context, item ReviewSubmission) {
 		return
 	}
 	if ended, success := waitForReviewSession(ctx, item.RepoDir, result.SessionID); ended {
-		if success {
-			q.update(item.ID, "success", result.SessionID, reviewSessionNotice(item.RepoDir, result.SessionID))
-		} else {
-			q.update(item.ID, "failed", result.SessionID, reviewSessionFailureMessage(item.RepoDir, result.SessionID, "review session ended with failures"))
-		}
+		q.finish(item, result.SessionID, success, "review session ended with failures")
 	}
 }
 
@@ -668,7 +684,7 @@ func remoteRef(branch string) string {
 func runTaskCommand(ctx context.Context, name string, args ...string) error {
 	cmd := exec.CommandContext(ctx, name, args...)
 	if name == "git" {
-		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never")
+		cmd.Env = viewerSettings{}.gitEnv("")
 	}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("%s: %s", name, strings.TrimSpace(string(out)))
@@ -679,7 +695,7 @@ func runTaskCommand(ctx context.Context, name string, args ...string) error {
 func runTaskCommandOutput(ctx context.Context, name string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 	if name == "git" {
-		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never")
+		cmd.Env = viewerSettings{}.gitEnv("")
 	}
 	return cmd.Output()
 }
@@ -687,8 +703,9 @@ func runTaskCommandOutput(ctx context.Context, name string, args ...string) ([]b
 // runReviewProcess starts the reviewer and watches the session directory while
 // it runs. The CLI process can return before a child reviewer has finished, so
 // the queue must discover and persist the session ID independently of stdout.
-func runReviewProcess(ctx context.Context, exe string, args []string, repoDir string, startedAt time.Time, onSession func(string)) ([]byte, error, string) {
+func runReviewProcess(ctx context.Context, exe string, args []string, repoDir string, startedAt time.Time, projects []reviewProject, onSession func(string)) ([]byte, error, string) {
 	cmd := exec.CommandContext(ctx, exe, args...)
+	cmd.Env = runSettings(ctx).reviewerEnv(projects)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err, ""
@@ -840,8 +857,20 @@ func handleReviewSubmissions(w http.ResponseWriter, r *http.Request, q *reviewQu
 			for _, key := range params["project"] {
 				selected[key] = true
 			}
+			cfg := q.settings.get()
+			profiles := make(map[string]string, len(cfg.Profiles))
+			for _, p := range cfg.Profiles {
+				profiles[p.ID] = p.Label()
+			}
+			id := params.Get("profile_id")
+			if id == "" {
+				id = cfg.DefaultProfile
+			}
+			_, available := profiles[id]
+			missing := !available && !(cfg.DefaultProfile == "" && (id == "" || id == "server"))
 			renderTemplate(w, "submit.html", map[string]any{
-				"RepoRoot": q.repoRoot, "GitURL": params.Get("git_url"), "RepoDir": params.Get("repo_dir"),
+				"Profiles": profiles, "ProfileID": id, "ServerDefault": cfg.DefaultProfile == "", "MissingProfile": missing,
+				"RepoRoot": cfg.root(q.repoRoot), "GitURL": params.Get("git_url"), "RepoDir": params.Get("repo_dir"),
 				"TargetBranch": params.Get("target_branch"), "BaseBranch": params.Get("base_branch"),
 				"SubmittedBy": params.Get("submitted_by"), "ResumeSessionID": params.Get("resume_session_id"),
 				"ExtraPrompt": params.Get("extra_prompt"), "DefaultPrompt": params.Get("default_prompt") != "0",

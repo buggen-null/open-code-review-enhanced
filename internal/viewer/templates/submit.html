@@ -24,7 +24,7 @@ Copyright 2026 alibaba/open-code-review Contributors
         {{range .Projects}}
         <label class="project-choice" data-i18n-skip title="{{.RepoDir}}">
           <input type="checkbox" name="project" value="{{.Key}}"{{if index $.Selected .Key}} checked{{end}}>
-          <span><strong>{{.Name}}</strong><small>{{.GitURL}}</small></span>
+          <span><strong>{{.Name}}</strong><small>{{.GitURL}}</small><small>{{.RepoDir}}</small></span>
         </label>
         {{end}}
       </div>
@@ -34,12 +34,24 @@ Copyright 2026 alibaba/open-code-review Contributors
         <summary>添加 Git 仓库</summary>
         <div class="form-grid">
           <label>Git 仓库地址（每行一个）<textarea name="git_url" rows="3" spellcheck="false" placeholder="https://example.com/team/web.git&#10;https://example.com/team/api.git">{{.GitURL}}</textarea></label>
-          <label>代码存放目录<input name="repo_dir" type="text" value="{{.RepoDir}}" placeholder="默认：{{.RepoRoot}}"><small class="form-help">仅用于新填的仓库。多个仓库会分别使用项目子目录。</small></label>
+          <label>代码存放目录<input name="repo_dir" type="text" value="{{.RepoDir}}" placeholder="默认：{{.RepoRoot}}"><small class="form-help">留空使用公共代码目录。多个仓库会分别使用项目子目录。</small></label>
         </div>
       </details>
-      <p class="form-help" data-joint-hint hidden>联合评审会核对前后端接口和服务间调用，在同一会话中按项目路径展示问题。所有项目都需要有这两个远程分支。</p>
+      <p class="form-help" data-joint-hint hidden>联合评审将核对调用链和源码证据。缺少证据时会标记审核不完整。所有项目都需要有这两个远程分支。</p>
     </section>
     <h2>审核选项</h2>
+    {{if or .Profiles .MissingProfile}}
+    <div class="form-grid model-choice">
+      <label>本次审核模型<select name="profile_id">
+        {{if .MissingProfile}}<option value="missing" selected>请重新选择模型</option>{{end}}
+        {{if .ServerDefault}}<option value="server">服务器默认模型</option>{{end}}
+        {{range $id, $label := .Profiles}}<option value="{{$id}}" data-i18n-skip{{if eq $.ProfileID $id}} selected{{end}}>{{$label}}</option>{{end}}
+      </select></label>
+      {{if .MissingProfile}}<p role="alert" class="form-help status-failed">模型配置已变更或删除，请刷新页面并重新选择模型。</p>{{else}}<p class="form-help">切换只对本次审核生效，不会修改公共设置。</p>{{end}}
+    </div>
+    {{else}}
+    <input type="hidden" name="profile_id" value="server">
+    {{end}}
     <div class="form-grid">
       <label>提交人<input name="submitted_by" type="text" value="{{.SubmittedBy}}" autocomplete="name" placeholder="联合评审可选"></label>
       <label data-resume-field>恢复会话 ID<input name="resume_session_id" type="text" value="{{.ResumeSessionID}}" placeholder="可选"></label>

@@ -121,11 +121,12 @@ func checkoutPath(dir string) (string, error) {
 
 func (q *reviewQueue) resolveProjectDirs(item *ReviewSubmission) error {
 	projects := item.projects()
+	root := q.settings.get().root(q.repoRoot)
 	dirs := make(map[string]bool)
 	for i, p := range projects {
 		dir := p.RepoDir
 		if dir == "" {
-			dir = filepath.Join(q.repoRoot, p.Name())
+			dir = filepath.Join(root, p.Name())
 		} else if filepath.Base(filepath.Clean(dir)) != p.Name() {
 			// A custom destination may be the checkout itself or its parent.
 			if _, err := os.Stat(filepath.Join(dir, ".git")); os.IsNotExist(err) {
@@ -203,9 +204,22 @@ func (q *reviewQueue) projectChoices(ctx context.Context) []reviewProject {
 			add(p)
 		}
 	}
-	entries, _ := os.ReadDir(q.repoRoot)
+	cfg := q.settings.get()
+	root := cfg.root(q.repoRoot)
+	for line := range strings.SplitSeq(cfg.Repositories, "\n") {
+		if v := strings.TrimSpace(line); v != "" {
+			p := reviewProject{GitURL: cfg.projectURL(v)}
+			p.RepoDir = filepath.Join(root, p.Name())
+			if _, err := os.Stat(filepath.Join(p.RepoDir, ".git")); !os.IsNotExist(err) {
+				// Discovery below will list the actual origin of this checkout.
+				continue
+			}
+			add(p)
+		}
+	}
+	entries, _ := os.ReadDir(root)
 	for _, entry := range entries {
-		dir := filepath.Join(q.repoRoot, entry.Name())
+		dir := filepath.Join(root, entry.Name())
 		if !entry.IsDir() || knownDirs[projectDirKey(dir)] || ctx.Err() != nil {
 			continue
 		}
@@ -229,6 +243,7 @@ func (q *reviewQueue) submissionFromForm(r *http.Request) (ReviewSubmission, err
 		ResumeSessionID: strings.TrimSpace(r.FormValue("resume_session_id")),
 		ExtraPrompt:     r.FormValue("extra_prompt"),
 		DefaultPrompt:   r.FormValue("default_prompt") == "on",
+		ProfileID:       strings.TrimSpace(r.PostForm.Get("profile_id")),
 	}
 	var projects []reviewProject
 	if keys := r.PostForm["project"]; len(keys) > 0 {
@@ -250,10 +265,11 @@ func (q *reviewQueue) submissionFromForm(r *http.Request) (ReviewSubmission, err
 		urls = []string{r.FormValue("git_url")}
 	}
 	selected := len(projects)
+	cfg := q.settings.get()
 	for _, raw := range urls {
 		for line := range strings.SplitSeq(raw, "\n") {
 			if rawURL := strings.TrimSpace(line); rawURL != "" {
-				projects = append(projects, reviewProject{GitURL: rawURL, RepoDir: dir})
+				projects = append(projects, reviewProject{GitURL: cfg.projectURL(rawURL), RepoDir: dir})
 			}
 		}
 	}

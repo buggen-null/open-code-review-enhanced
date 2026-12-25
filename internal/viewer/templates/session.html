@@ -46,6 +46,32 @@
 </header>
 {{if or (not .Analysis) .Static}}
 <div id="review">
+{{with .Session.Chains}}
+<section class="token-summary chain-report">
+    <h2>业务调用链</h2>
+    <div class="meta">
+        {{if $.Session.Summary.Running}}<span class="status-pill status-running">审核中</span>{{else if .Incomplete}}<span class="status-pill status-incomplete">审核不完整</span>{{else}}<span class="status-pill status-complete">已核查</span>{{end}}
+        <span><strong>已记录链路</strong> {{len .Flows}}</span>
+        <span><strong>未验证</strong> {{.Unverified}}</span>
+        <span><strong>缺少证据的文件</strong> {{len .Missing}}</span>
+        <span><strong>排除文件</strong> {{.Excluded}}</span>
+    </div>
+    {{if not $.Session.Summary.Running}}
+      {{if not .CrossProject}}<p class="form-help">缺少跨项目调用证据，无法确认上下游是否一致。</p>{{end}}
+      {{if .MissingProjects}}<p>缺少证据的项目 {{range .MissingProjects}}<code>{{.}}</code> {{end}}</p>{{end}}
+      {{if .Missing}}<details><summary>缺少证据的文件</summary>{{range .Missing}}<div><code>{{.}}</code></div>{{end}}</details>{{end}}
+    {{end}}
+    {{range .Flows}}
+    <details class="chain-flow" {{if or (eq .Status "issue") (eq .Status "unverified")}}open{{end}}>
+        <summary><span class="status-pill chain-{{.Status}}">{{chainLabel .Status}}</span> <strong data-i18n-skip>{{.Name}}</strong></summary>
+        <p data-i18n-skip>{{.Conclusion}}</p>
+        <ol>{{range .Steps}}<li>{{if .Via}}<small>调用标识 <code>{{.Via}}</code> → </small>{{end}}<code>{{.Path}}:{{.Line}}</code> {{if .Previous}}<small>修改前</small>{{end}} <span data-i18n-skip>{{.Action}}</span><div><code>{{.Quote}}</code></div></li>{{end}}</ol>
+        <dl>{{range $key, $value:=.Checks}}<dt>{{chainLabel $key}}</dt><dd data-i18n-skip>{{$value}}</dd>{{end}}</dl>
+    </details>
+    {{end}}
+    <p class="form-help">基于选中仓库的静态代码核查，未执行真实接口联调。排除文件不计入覆盖范围。</p>
+</section>
+{{end}}
 {{if .Session.Summary.AnalysisEnabled}}
     <div class="meta review-outcome">{{template "review-outcome" .Session.Summary}}</div>
 {{end}}

@@ -1,4 +1,4 @@
-> La version de test permet de choisir une seule paire de branches pour examiner le front-end et plusieurs services back-end dans une même session. [`2.1.4-upstream.1.14.14`](../release-notes-2.1.4-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> La revue multi-projets retrace les appels et affiche les auteurs du dépôt d’origine. L’interface permet de changer de modèle, de renouveler les clés et de configurer les dépôts partagés. [`2.1.5-upstream.1.14.14`](../release-notes-2.1.5-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 >
 > Poussez les branches `feature/order` et `main` dans chaque dépôt. Sur `/submit`, saisissez les deux branches une seule fois et sélectionnez les projets. Un seul projet conserve le mode habituel. Plusieurs projets partagent une session.
 

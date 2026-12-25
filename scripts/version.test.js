@@ -39,6 +39,7 @@ assert.strictEqual(shouldShowUpdateHint("1.8.6+new", "1.8.6+old"), false);
 
 console.log("version tests passed");
 
+assert.strictEqual(semverGt("2.1.5-upstream.1.14.14", "2.1.4-upstream.1.14.14"), true);
 assert.strictEqual(semverGt("2.1.4-upstream.1.14.14", "2.1.3-upstream.1.14.14"), true);
 assert.strictEqual(semverGt("2.1.3-upstream.1.14.14", "2.1.2-upstream.1.14.4"), true);
 assert.strictEqual(semverGt("2.1.2-upstream.1.14.10", "2.1.2-upstream.1.14.4"), true);

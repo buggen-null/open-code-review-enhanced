@@ -24,7 +24,7 @@ wrongPlatform[0].publishConfig.tag = "latest";
 assert.throws(() => validateReleaseVersion(manifest.version, manifest, wrongPlatform));
 assert.equal(platforms.length, 6);
 assert.equal((workflow.match(/npm publish.*--tag upstream/g) || []).length, 2);
-assert.equal(manifest.version, "2.1.4-upstream.1.14.14");
+assert.equal(manifest.version, "2.1.5-upstream.1.14.14");
 const notes = `docs/release-notes-${manifest.version}.md`;
 assert.ok(manifest.files.includes(notes) && fs.existsSync(path.join(root, notes)));
 assert.ok(workflow.includes('node scripts/release-version.js "${GITHUB_REF_NAME#v}"'));

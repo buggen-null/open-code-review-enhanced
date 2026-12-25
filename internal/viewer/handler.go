@@ -308,7 +308,7 @@ func handleCompareFormat(w http.ResponseWriter, r *http.Request, root, repo stri
 	if av.Summary.RunManifest == nil {
 		warning += legacyCoverageWarning()
 	}
-	if av.Summary.Running || av.Summary.Aborted || av.Summary.FailedCount > 0 || av.Summary.TerminalState == "partial" || av.Summary.TerminalState == "failed" {
+	if av.Summary.Running || av.Summary.Aborted || av.Summary.FailedCount > 0 || av.Summary.TerminalState == "incomplete" || av.Summary.TerminalState == "partial" || av.Summary.TerminalState == "failed" {
 		warning += incompleteReviewWarning()
 	}
 	if bv.Summary.Timestamp.After(av.Summary.Timestamp) {

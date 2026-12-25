@@ -93,6 +93,7 @@ type Args struct {
 	PlanToolDefs []llm.ToolDef
 
 	MainToolDefs []llm.ToolDef
+	ChainReader  *tool.FileReader
 
 	// CommentWorkerPool — separate goroutine pool for running asynchronous
 	// comment post-processing tasks (tracking, re-tracking, reflection,
@@ -646,6 +647,9 @@ func (a *Agent) loadDiffs(ctx context.Context) error {
 	// dispatch time, even on a later skipped or failed path.
 	a.repoRemoteIdentity = provider.RemoteIdentity(ctx)
 	a.attributor = diff.NewAttributor(a.args.RepoDir, a.inputResolution, a.args.GitRunner)
+	if a.args.ChainReader != nil {
+		a.attributor.UseJointSources()
+	}
 	if a.reviewMode() == "workspace" {
 		a.attributor.MarkWorkspace()
 	}
@@ -1676,6 +1680,9 @@ func (a *Agent) executeGroupSubtask(ctx context.Context, g FileGroup) (bool, *su
 		return false, nil, errMainTaskEmpty
 	}
 
+	if a.args.ChainReader != nil {
+		ctx = reviewtask.WithChainGate(ctx, a.args.ChainReader, a.inputResolution.ResolvedBase, g.Diffs)
+	}
 	maxRounds := a.args.Template.ReviewRounds()
 
 	// Per-path baselines for concurrency-safe round-delta computation.
@@ -1714,6 +1721,9 @@ func (a *Agent) executeGroupSubtask(ctx context.Context, g FileGroup) (bool, *su
 
 		confirmedText := buildConfirmedCommentsBlock(confirmed)
 		messages := a.buildMainTaskMessages(rule, changeFilesExcludingGroup, concatenatedDiffs, roundPlan, confirmedText)
+		if a.args.ChainReader != nil {
+			messages = append(messages, llm.NewTextMessage("user", reviewtask.ChainInstructions))
+		}
 
 		if stop := a.checkPromptBudget(ctx, messages, groupKey, round); stop != nil {
 			if round == 1 {

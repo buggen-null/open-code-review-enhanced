@@ -9,8 +9,8 @@ import (
 	"strings"
 )
 
-var attributionLine = regexp.MustCompile(`(?m)^\s*(代码段最后修改人|Code segment last modified by|Last modified by)\s*[:：].*\r?\n?`) // allow-non-english: matches the localized review field
-var findingHeading = regexp.MustCompile(`(?mi)^\s*(问题|Finding)\s+\d+\s*\r?\n`)                                               // allow-non-english: preserve enhanced Chinese user-facing text
+var attributionLine = regexp.MustCompile(`(?m)^[ \t]*(?:\*\*)?(代码段最后修改人|Code segment last modified by|Last modified by)(?:\*\*)?[ \t]*[:：].*\n?`) // allow-non-english: matches the localized review field
+var findingHeading = regexp.MustCompile(`(?mi)^\s*(问题|Finding)\s+\d+\s*\r?\n`)                                                                    // allow-non-english: preserve enhanced Chinese user-facing text
 
 // RemoveAttributionLine removes the model-written copy of the attribution
 // field. The application owns this field because only it can verify Git data.

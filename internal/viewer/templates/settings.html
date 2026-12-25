@@ -1,0 +1,100 @@
+{{/*
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 alibaba/open-code-review Contributors
+*/}}
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>公共设置 - Open Code Review</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>{{template "app-header" .}}
+<main class="submissions-page settings-page">
+  <div class="page-heading page-heading-with-tools">
+    <div><p class="eyebrow">审核工作台</p><h1>公共设置</h1>
+    <p class="page-subtitle">单项目和联合评审共用。运行中的任务保持原配置，已入队任务的代码目录不变。</p></div>
+    <a class="button button-secondary" href="/submit">返回提交审核</a>
+  </div>
+  {{if .Saved}}<p role="status" class="settings-result">已保存公共设置</p>{{end}}
+  {{if .Rotated}}<p role="status" class="settings-result">管理口令已更新，旧口令已失效。</p>{{end}}
+  {{if .Error}}<p role="alert" class="settings-result status-failed">{{.Error}}</p>{{end}}
+  <form method="post" action="/settings" autocomplete="off" class="submission-form">
+    <section class="submission-form-card">
+      <h2>审核模型</h2>
+      {{if .Config.Profiles}}
+      <div class="form-grid model-choice">
+        <label>默认审核模型<select name="default_profile">
+          <option value="">服务器默认模型</option>
+          {{range .Config.Profiles}}<option value="{{.ID}}" data-i18n-skip{{if eq $.Config.DefaultProfile .ID}} selected{{end}}>{{.Label}}</option>{{end}}
+        </select></label>
+        <p class="form-help">提交审核时可单独切换模型。展开已保存的配置可修改 API Key。</p>
+      </div>
+      {{range .Config.Profiles}}
+      <details class="model-profile">
+        <summary><strong data-i18n-skip>{{.Label}}</strong>{{if eq $.Config.DefaultProfile .ID}}<span class="profile-tag">默认</span>{{end}}</summary>
+        <input type="hidden" name="profile_id" value="{{.ID}}">
+        {{template "profile-fields" .}}
+        <label class="checkbox-label"><input type="checkbox" name="remove_{{.ID}}">删除此模型配置和密钥</label>
+      </details>
+      {{end}}
+      {{else}}
+      <p class="form-help">留空沿用服务器的模型配置。首次添加的模型会设为默认模型。</p>
+      {{end}}
+      <details class="model-profile"{{if not .Config.Profiles}} open{{end}}>
+        <summary>添加模型</summary>
+        {{template "profile-fields" .NewProfile}}
+        {{if .Config.Profiles}}<label class="checkbox-label"><input type="checkbox" name="make_default">将新增模型设为默认模型</label>{{end}}
+      </details>
+    </section>
+    <section class="submission-form-card">
+      <h2>Git 仓库与代码目录</h2>
+      <p class="form-help">凭据仅用于同协议、同主机和指定路径下的 HTTP(S) 仓库。SSH 仓库沿用服务器配置。</p>
+      <div class="form-grid">
+        <label>Git 基础地址<input type="url" name="git_base" value="{{.Config.GitBase}}" placeholder="https://git.example.com/team"></label>
+        <label>公共代码目录<input name="code_root" value="{{.Config.CodeRoot}}" placeholder="/srv/ocr/repos"><small class="form-help">服务器上的绝对路径，留空使用 OCR_HOME/repos。</small></label>
+        <label>Git 账号<input name="git_user" autocomplete="off" value="{{.Config.GitUser}}"></label>
+        <label>Git 密码或访问令牌<input name="git_password" type="password" autocomplete="new-password" placeholder="{{if .HasGit}}已配置，留空保留{{else}}尚未配置{{end}}"></label>
+        <label class="settings-wide">公共仓库地址（每行一个）<textarea name="repositories" rows="4" placeholder="web.git&#10;orders.git&#10;https://git.example.com/team/billing.git">{{.Config.Repositories}}</textarea>
+        <small class="form-help">支持完整地址或相对 Git 基础地址的路径。保存后可在提交审核时勾选。请勿将密码写入地址。</small></label>
+      </div>
+      {{if .HasGit}}<label class="checkbox-label"><input type="checkbox" name="clear_git">清除 Git 账号和密码</label>{{end}}
+    </section>
+    <section class="submission-form-card">
+      <h2>保存设置</h2>
+      <p class="form-help">密钥和密码保存到服务器的私有配置文件，页面不会回显。更换地址或账号时需重新填写对应凭据。请通过 HTTPS 或本机连接操作。</p>
+      <div class="form-grid">
+        <label>管理口令<input name="admin_token" type="password" required autocomplete="off"></label>
+        <p class="form-help">{{if .TokenEnv}}使用服务器环境变量 OCR_VIEWER_ADMIN_TOKEN 中的口令。{{else}}请从服务器的数据目录读取管理口令。默认路径为 <code>~/.opencodereview/viewer-admin.key</code>{{end}}</p>
+      </div>
+      <button class="button button-primary" type="submit">保存公共设置</button>
+    </section>
+  </form>
+  <details class="submission-form-card rotate-token">
+    <summary>修改管理口令</summary>
+    {{if .TokenEnv}}<p class="form-help">管理口令由环境变量控制，请在服务器上修改 OCR_VIEWER_ADMIN_TOKEN 并重启服务。</p>
+    {{else}}
+    <form method="post" action="/settings" autocomplete="off" class="submission-form">
+      <input type="hidden" name="action" value="rotate">
+      <p class="form-help">此操作只修改管理口令，请先保存上方的其他设置。</p>
+      <div class="form-grid">
+        <label class="settings-wide">当前管理口令<input type="password" name="admin_token" autocomplete="current-password" required></label>
+        <label>新管理口令<input type="password" name="new_token" autocomplete="new-password" minlength="16" placeholder="至少 16 个字符" required></label>
+        <label>确认新口令<input type="password" name="confirm_token" autocomplete="new-password" minlength="16" required></label>
+      </div>
+      <button class="button button-primary" type="submit">更新管理口令</button>
+    </form>
+    {{end}}
+  </details>
+</main></body></html>
+{{define "breadcrumbs"}}<span class="sep">/</span><span class="current">公共设置</span>{{end}}
+
+{{define "profile-fields"}}
+  {{$suffix := ""}}{{if .ID}}{{$suffix = printf "_%s" .ID}}{{end}}
+  <div class="form-grid">
+    <label>配置别名<input name="profile_name{{$suffix}}" value="{{.Name}}" placeholder="可选，用于区分同名模型"></label>
+    <label>模型名称<input name="model{{$suffix}}" value="{{.Model}}" placeholder="中转站提供的模型 ID"></label>
+    <label>API 地址<input type="url" name="api_url{{$suffix}}" value="{{.APIURL}}" placeholder="https://gateway.example.com/v1"></label>
+    <label>API 协议<select name="protocol{{$suffix}}">
+      <option value="openai" {{if eq .Protocol "openai"}}selected{{end}}>OpenAI Chat Completions</option>
+      <option value="openai-responses" {{if eq .Protocol "openai-responses"}}selected{{end}}>OpenAI Responses</option>
+      <option value="anthropic" {{if eq .Protocol "anthropic"}}selected{{end}}>Anthropic Messages</option>
+    </select></label>
+    <label class="settings-wide">API Key<input name="api_key{{$suffix}}" type="password" autocomplete="new-password" placeholder="{{if .ID}}已配置，留空保留{{else}}尚未配置{{end}}"></label>
+  </div>
+{{end}}

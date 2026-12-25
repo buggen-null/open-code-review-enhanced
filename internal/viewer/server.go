@@ -193,14 +193,17 @@ func prefixRootRelativeURLs(body, prefix string) string {
 	return body
 }
 
-// newMux builds method-qualified document and action routes. Only the explicit
-// delete endpoint mutates records, after verifying a same-origin confirmation.
+// newMux builds method-qualified document and action routes.
 func newMux(root string) *http.ServeMux {
 	mux := http.NewServeMux()
 	queue, err := newReviewQueue(root, configuredReviewLimit())
 	if err != nil {
+		fmt.Fprintf(os.Stderr, "viewer: cannot initialize review queue: %v\n", err)
 		queue = &reviewQueue{path: filepath.Join(root, "review-submissions.json"), repoRoot: "", limit: configuredReviewLimit(), active: make(map[string]activeReview)}
 	}
+
+	mux.HandleFunc("GET /settings", queue.settings.handle)
+	mux.HandleFunc("POST /settings", queue.settings.handle)
 
 	// Static assets.
 	mux.Handle("GET /static/", noStore(http.StripPrefix("/static/", http.FileServer(http.FS(staticFS())))))
@@ -218,12 +221,15 @@ func newMux(root string) *http.ServeMux {
 	mux.HandleFunc("GET /submissions", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/submit", http.StatusSeeOther)
 	})
-	mux.HandleFunc("POST /submit", func(w http.ResponseWriter, r *http.Request) {
+	submit := func(w http.ResponseWriter, r *http.Request) {
+		if err != nil {
+			http.Error(w, "review queue unavailable", http.StatusServiceUnavailable)
+			return
+		}
 		handleReviewSubmissions(w, r, queue)
-	})
-	mux.HandleFunc("POST /submissions", func(w http.ResponseWriter, r *http.Request) {
-		handleReviewSubmissions(w, r, queue)
-	})
+	}
+	mux.HandleFunc("POST /submit", submit)
+	mux.HandleFunc("POST /submissions", submit)
 	mux.HandleFunc("GET /repos", func(w http.ResponseWriter, r *http.Request) {
 		handleRepos(w, r, root)
 	})
@@ -534,6 +540,7 @@ func parseTemplate(name string) (*template.Template, error) {
 		"taskLabel":      func(t TaskType) string { return taskLabel(t) },
 		"modeLabel":      modeLabel,
 		"statusLabel":    statusLabel,
+		"chainLabel":     chainLabel,
 		"submissionStatus": func(status string) string {
 			switch status {
 			case "queued":
@@ -548,6 +555,8 @@ func parseTemplate(name string) (*template.Template, error) {
 				return "成功" // allow-non-english: localized viewer status label
 			case "failed":
 				return "失败" // allow-non-english: localized viewer status label
+			case "incomplete":
+				return incompleteLabel
 			case "cancelled":
 				return "已取消" // allow-non-english: localized viewer status label
 			default:

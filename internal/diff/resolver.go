@@ -82,6 +82,7 @@ func RelocateAcrossFiles(cm *model.LlmComment, diffs []model.Diff) (string, bool
 	type hit struct {
 		path       string
 		start, end int
+		oldSide    bool
 	}
 	var hits []hit
 
@@ -96,10 +97,10 @@ func RelocateAcrossFiles(cm *model.LlmComment, diffs []model.Diff) (string, bool
 			continue
 		}
 		path := d.NewPath
-		if path == "" {
+		if path == "" || path == "/dev/null" {
 			path = d.OldPath
 		}
-		hits = append(hits, hit{path: path, start: probe.StartLine, end: probe.EndLine})
+		hits = append(hits, hit{path: path, start: probe.StartLine, end: probe.EndLine, oldSide: probe.OldSide})
 		if len(hits) > 1 {
 			// Ambiguous already; no verdict can come from looking further.
 			return "", false
@@ -112,6 +113,7 @@ func RelocateAcrossFiles(cm *model.LlmComment, diffs []model.Diff) (string, bool
 	cm.Path = hits[0].path
 	cm.StartLine = hits[0].start
 	cm.EndLine = hits[0].end
+	cm.OldSide = hits[0].oldSide
 	return hits[0].path, true
 }
 
@@ -160,6 +162,7 @@ func resolveFromHunk(d *model.Diff, cm *model.LlmComment) bool {
 	for i := range hunks {
 		oldSide := extractSideLines(&hunks[i], false)
 		if start, end, ok := matchConsecutive(oldSide, targetLines); ok {
+			cm.OldSide = true
 			cm.StartLine = start
 			cm.EndLine = end
 			return true

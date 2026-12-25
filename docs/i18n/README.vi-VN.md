@@ -1,4 +1,4 @@
-> Trong bản thử nghiệm, bạn chỉ cần chọn một cặp nhánh để đánh giá giao diện và nhiều dịch vụ phía máy chủ trong cùng một phiên. [`2.1.4-upstream.1.14.14`](../release-notes-2.1.4-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> Báo cáo đánh giá nhiều dự án hiển thị chuỗi lời gọi và tác giả thay đổi trong kho mã gốc. Bạn có thể đổi mô hình, cập nhật khóa và cấu hình kho mã dùng chung trên giao diện web. [`2.1.5-upstream.1.14.14`](../release-notes-2.1.5-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 >
 > Đẩy hai nhánh `feature/order` và `main` lên từng kho mã. Tại `/submit`, nhập tên hai nhánh một lần rồi chọn dự án. Một dự án vẫn dùng quy trình cũ. Nhiều dự án được đánh giá chung trong một phiên.
 

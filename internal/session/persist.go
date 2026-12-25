@@ -177,6 +177,12 @@ func (jw *jsonlWriter) WriteSessionStart(startTime time.Time) string {
 		"gitBranch":  jw.gitBranch,
 		"model":      jw.model,
 	}
+	if projects := os.Getenv("OCR_VIEWER_JOINT_REVIEW"); projects != "" {
+		var names []string
+		if json.Unmarshal([]byte(projects), &names) == nil {
+			rec["joint_projects"] = names
+		}
+	}
 	if jw.llmSource != "" {
 		rec["llmSource"] = jw.llmSource
 	}

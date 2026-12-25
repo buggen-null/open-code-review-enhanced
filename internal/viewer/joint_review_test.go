@@ -19,6 +19,7 @@ import (
 
 	"github.com/alibaba/open-code-review/internal/diff"
 	"github.com/alibaba/open-code-review/internal/gitcmd"
+	"github.com/alibaba/open-code-review/internal/model"
 	"github.com/alibaba/open-code-review/internal/tool"
 )
 
@@ -123,6 +124,82 @@ func TestJointReviewRangeAndTools(t *testing.T) {
 	p.GitURL = "https://example.test/other.git"
 	if err := prepareProject(ctx, p, true); err == nil {
 		t.Fatal("joint review replaced an unrelated origin")
+	}
+}
+
+func TestJointAttributionUsesOriginalCommits(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(root, "gitconfig"))
+	t.Setenv("GIT_ALLOW_PROTOCOL", "file")
+	ctx := context.Background()
+	q := reviewQueue{repoRoot: filepath.Join(root, "repos")}
+	item := ReviewSubmission{BaseBranch: "main", TargetBranch: "feature/order"}
+	heads := make(map[string]string)
+	for _, name := range []string{"web", "vendor"} {
+		p := jointFixture(t, root, name)
+		item.Projects = append(item.Projects, p)
+		dir := filepath.Join(root, "sources", name)
+		jointGit(t, dir, "checkout", item.TargetBranch)
+		jointGit(t, dir, "config", "user.name", name)
+		jointGit(t, dir, "config", "user.email", name+"@example.org")
+		if err := os.WriteFile(filepath.Join(dir, "shared.ts"), []byte("export const project = '"+name+"';\nexport const added = 1;\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		jointGit(t, dir, "commit", "-am", "add line")
+		heads[name] = jointGit(t, dir, "rev-parse", "HEAD")
+	}
+	if err := q.resolveProjectDirs(&item); err != nil {
+		t.Fatal(err)
+	}
+	if err := prepareJointReview(ctx, item); err != nil {
+		t.Fatal(err)
+	}
+	provider := diff.NewProvider(item.RepoDir, remoteRef(item.BaseBranch), remoteRef(item.TargetBranch), gitcmd.New(1))
+	diffs, err := provider.GetDiff(ctx)
+	if err != nil || len(diffs) != 2 {
+		t.Fatalf("combined range: %v, %v", diffs, err)
+	}
+	input := provider.ResolveInput(ctx)
+	a := diff.NewAttributor(item.RepoDir, input, nil)
+	a.UseJointSources()
+	for _, p := range item.Projects {
+		name := p.Name()
+		path := p.snapshotName() + "/shared.ts"
+		var d *model.Diff
+		for i := range diffs {
+			if diffs[i].NewPath == path {
+				d = &diffs[i]
+			}
+		}
+		if d == nil {
+			t.Fatalf("missing %s", path)
+		}
+		base := jointGit(t, p.RepoDir, "merge-base", "origin/main", heads[name])
+		jointGit(t, p.RepoDir, "update-ref", "refs/remotes/origin/"+item.TargetBranch, base)
+		cm := model.LlmComment{Path: path, ExistingCode: d.NewFileContent}
+		if !diff.ResolveComment(&cm, d) {
+			t.Fatal("cannot locate new content")
+		}
+		got := a.Attribute(ctx, cm, d)
+		if got.Path != path || got.Ref != heads[name] || got.Side != "new" || len(got.Authors) != 2 ||
+			got.Authors[0].Name != "Test" || got.Authors[1].Email != name+"@example.org" ||
+			got.Authors[1].StartLine != 2 || got.Authors[1].Commit != heads[name] {
+			t.Fatalf("incorrect attribution for %s: %+v", path, got)
+		}
+		removed := model.LlmComment{Path: path, ExistingCode: "const initial = true;"}
+		if !diff.ResolveComment(&removed, d) || !removed.OldSide {
+			t.Fatal("cannot locate removed line")
+		}
+		old := a.Attribute(ctx, removed, d)
+		if old.Side != "old" || old.Ref != base || len(old.Authors) != 1 || old.Authors[0].Commit != base {
+			t.Fatalf("wrong old revision: %+v", old)
+		}
+		stale := diff.NewAttributor(item.RepoDir, diff.InputResolution{ResolvedHead: input.ResolvedHead}, nil)
+		stale.UseJointSources()
+		if got := stale.Attribute(ctx, cm, d); got.Status != "unavailable" || len(got.Authors) != 0 {
+			t.Fatalf("accepted stale mapping: %+v", got)
+		}
 	}
 }
 

@@ -21,6 +21,7 @@ import (
 	"github.com/alibaba/open-code-review/internal/llm"
 	"github.com/alibaba/open-code-review/internal/mcp"
 	"github.com/alibaba/open-code-review/internal/model"
+	"github.com/alibaba/open-code-review/internal/reviewtask"
 	"github.com/alibaba/open-code-review/internal/session"
 	"github.com/alibaba/open-code-review/internal/telemetry"
 	"github.com/alibaba/open-code-review/internal/tool"
@@ -197,9 +198,10 @@ func executeReviewContext(ctx context.Context, opts reviewOptions) (retErr error
 		}
 	}
 	rt, err := loadLLMRuntime(cc.Template, llm.ResolveOptions{
-		Provider: opts.provider,
-		Model:    opts.model,
-		Context:  ctx,
+		EnvironmentOnly: os.Getenv("OCR_VIEWER_GATEWAY") == "1",
+		Provider:        opts.provider,
+		Model:           opts.model,
+		Context:         ctx,
 	})
 	if err != nil {
 		return err
@@ -258,7 +260,13 @@ func executeReviewContext(ctx context.Context, opts reviewOptions) (retErr error
 	planToolDefs = append(planToolDefs, mcpToolDefs...)
 	mainToolDefs = append(mainToolDefs, mcpToolDefs...)
 
+	var chainReader *tool.FileReader
+	if os.Getenv("OCR_VIEWER_JOINT_REVIEW") != "" && opts.from != "" && opts.to != "" {
+		chainReader = codeTools.reader
+		mainToolDefs = append(mainToolDefs, reviewtask.ChainDefinition())
+	}
 	ag := agent.New(agent.Args{
+		ChainReader:           chainReader,
 		AnalysisEnabled:       opts.analysis,
 		RepoDir:               cc.RepoDir,
 		From:                  opts.from,

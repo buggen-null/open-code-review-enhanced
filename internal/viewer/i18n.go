@@ -3,7 +3,58 @@
 
 package viewer
 
-import "strings"
+import (
+	"errors"
+	"strings"
+)
+
+var (
+	errSettingsInput    = errors.New("请检查账号、密钥和模型名称，不能包含换行或非法字符。")
+	errSettingsAdmin    = errors.New("管理口令不正确，请返回设置页重试。")
+	errSettingsWrite    = errors.New("无法读写设置，请检查 OCR_HOME 目录权限。")
+	errSettingsLLM      = errors.New("请填写完整的中转站 HTTP(S) 地址、协议、模型和 API Key。")
+	errSettingsProfile  = errors.New("模型配置重复，请填写不同的配置别名。")
+	errSettingsMissing  = errors.New("模型配置已变更或删除，请刷新页面并重新选择模型。")
+	errSettingsToken    = errors.New("新口令至少需要 16 个字符，不能与原口令相同或包含首尾空格。请确认两次输入一致。")
+	errSettingsExternal = errors.New("管理口令由环境变量控制，请在服务器上修改 OCR_VIEWER_ADMIN_TOKEN 并重启服务。")
+	errSettingsGit      = errors.New("请检查 Git HTTP(S) 地址，使用认证时必须同时提供地址、账号和密码。")
+	errSettingsDir      = errors.New("请输入服务器上有效的绝对目录路径。")
+	errSettingsRepos    = errors.New("请检查公共仓库地址，每行填写一个仓库。")
+	errSettingsRekey    = errors.New("更换中转站地址、Git 地址或账号时，请重新输入对应密钥或密码，或勾选清除。")
+)
+
+const incompleteLabel = "审核不完整"
+const chainNotice = "调用链证据或文件覆盖不完整，请查看会话中的业务调用链报告。"
+
+func chainLabel(k string) string {
+	switch k {
+	case "verified":
+		return "已核查"
+	case "issue":
+		return "发现问题"
+	case "unverified":
+		return "未验证"
+	case "local":
+		return "项目内"
+	case "contracts":
+		return "接口契约"
+	case "data_flow":
+		return "字段传递"
+	case "state":
+		return "状态流转"
+	case "persistence":
+		return "数据读写"
+	case "failures":
+		return "事务与异常"
+	case "idempotency":
+		return "重试与幂等"
+	case "events":
+		return "消息与消费"
+	case "compatibility":
+		return "兼容性"
+	}
+	return k
+}
 
 func modeLabel(mode string) string {
 	switch strings.ToLower(strings.TrimSpace(mode)) {
@@ -31,6 +82,8 @@ func statusLabel(status string) string {
 	switch strings.ToLower(strings.TrimSpace(status)) {
 	case "complete":
 		return "已完成"
+	case "incomplete":
+		return incompleteLabel
 	case "partial":
 		return "部分完成"
 	case "failed":

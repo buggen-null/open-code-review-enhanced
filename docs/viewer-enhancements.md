@@ -2,18 +2,50 @@
 
 Start the local viewer with `ocr viewer`. On Windows, the npm launcher is `ocr.cmd`.
 
+## Shared settings
+
+Open **Settings** in the workbench. On the first visit the viewer creates an admin token. Read it on the server with `cat "${OCR_HOME:-$HOME/.opencodereview}/viewer-admin.key"` as the account running the viewer. If you configured `OCR_VIEWER_ADMIN_TOKEN` before startup, use that value instead. Enter the token to save changes.
+
+- Open **Add model** and enter the gateway URL, protocol, model ID and API key together. Chat Completions and Responses accept a base URL such as `https://gateway.example.com/v1`. For Anthropic Messages, use a URL such as `https://gateway.example.com/v1/messages`. Clearing the gateway restores the server defaults.
+- Set a Git base URL such as `https://git.example.com/team`. Enter one repository per line as a full URL or a relative path such as `web.git`. Keep credentials out of URLs. The optional Git username and password or read-only access token apply only within the HTTP(S) scheme, host, port and base path. SSH uses the server's existing configuration.
+- Specify an absolute checkout directory on the server, such as `/srv/ocr/repos`. The default is `repos` under the viewer data directory. Each new project gets its own subdirectory. Historical and queued checkouts keep their original paths.
+
+### Switching models and rotating credentials
+
+- Save a separate profile for each gateway and model. Use a profile name to distinguish duplicate model IDs. The first profile becomes the default. Existing single-gateway viewer settings load automatically.
+- Set **Default review model** to a saved profile or **Server default**. For a one-off change, use **Model for this review** on **Submit review**. This works for single and joint reviews. The task list shows the selected profile. Direct CLI reviews keep their existing configuration.
+- Queued tasks keep their chosen profile and checkout directory when the default changes. Rotating a key affects tasks that have yet to start. Running tasks keep their credentials. Changing the model ID, protocol or URL, or deleting the profile, requires resubmitting queued tasks that used the previous profile.
+- Expand a saved profile to replace its API key. Leave secret fields empty to retain them or use the removal checkboxes to clear them. Re-enter the corresponding secret when changing an endpoint or Git username. Removing the default profile restores the server default unless another profile is selected.
+- Under **Change admin token**, enter the current token and the new token twice. Use at least 16 characters. The change takes effect immediately. For an environment-managed token, update `OCR_VIEWER_ADMIN_TOKEN` on the server and restart the viewer.
+
+Secrets are stored in plaintext in `viewer-settings.json` under the data directory, created with mode `0600` on Linux. Restrict access to that directory and its backups. The token protects settings changes only. Anyone with workbench access can view project metadata and submit reviews using shared credentials. Use localhost or an authenticated HTTPS proxy.
+
 ## Joint review across projects
 
 For a change spanning `web`, `orders` and `billing`, push the same feature branch to each remote, then open **Submit review**.
 
 1. Enter the review branch (for example, `feature/order`) and base branch (`main`) once.
-2. Select the projects. The list includes previous submissions and Git repositories under `OCR_HOME/repos`. You can also open **Add Git repositories** and paste one URL per line, including alongside existing selections.
+2. Select the projects. The list includes shared repositories, previous submissions and Git repositories under the configured checkout directory. You can also open **Add Git repositories** and paste one URL per line, including alongside existing selections.
 3. Choose **Queue review**. The submitter and additional instructions are optional for joint reviews. For example, ask the reviewer to check that the order form, API and billing event use the same currency units.
 4. Open the single result session from the task list. Findings use paths such as `web/src/order.ts` and `orders/src/OrderController.java`.
 
 Each repository needs both remote branches, a distinct project name and its own checkout directory. A failed fetch or missing merge base stops the joint review. Correct the issue and resubmit the task. Unpushed edits are excluded and existing checkouts stay on their current branches.
 
 The viewer combines each project's merge base and review tip into two snapshots in a temporary Git repository. The reviewer can read across projects to check API and event contracts, even when a large change is split into several review groups. The viewer keeps one session and removes the temporary repository after the run. Session resume remains available for single-project reviews only.
+
+### Last modified by
+
+Joint reviews run `git blame` in each original repository at the frozen review commit. Removed lines use the project's merge base. Findings spanning multiple commits show each contiguous range with its Git author and email. This helps route findings and does not establish who introduced a defect.
+
+Missing revisions or incomplete history yield an unavailable result. Resubmit old reviews showing `OCR <ocr@localhost>` to obtain the original authors. Stored reports remain unchanged.
+
+### Business call chains
+
+Selecting multiple projects automatically enables evidence checks, even with custom prompts. Single-project reviews keep their existing workflow. Before submitting findings or finishing a file group, the reviewer must record the affected flows and cite changes in every selected file that has a nonblank changed line. Files with only renames, permission changes or blank line edits remain uncovered in the report without blocking findings on other files. The viewer checks source paths, line numbers and quotes against the target or previous snapshot. Verified cross-project steps need a shared contract identifier in adjacent quotes.
+
+Each flow covers contracts, field propagation, state, persistence, failures, idempotency, events and compatibility. Open **Business call chains** in the session to inspect the evidence and gaps. Missing projects (including unchanged ones), missing file evidence, unverified flows, absent cross-project evidence or unfinished reviews result in an incomplete review. Recorded findings remain available. Add missing projects or context and resubmit from the task list.
+
+Success indicates evidence coverage. Defects can still be present. Excluded files are outside the coverage count. Static checks cannot establish every runtime path or replace integration tests.
 
 ## Markdown reports
 

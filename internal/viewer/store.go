@@ -89,6 +89,7 @@ func DiscoverRepos(root string) ([]RepoInfo, error) {
 // SessionSummary is built from session metadata, live progress/checkpoint
 // records, and the optional terminal session_end record.
 type SessionSummary struct {
+	chainsVerified  bool
 	AnalysisEnabled bool
 	SessionID       string
 	Timestamp       time.Time
@@ -285,6 +286,7 @@ func peekSession(path string) (SessionSummary, error) {
 }
 
 func peekRecords(reader io.Reader, summary *SessionSummary) error {
+	var chains *chainReport
 	var lastLine []byte
 	readFiles := make(map[string]struct{})
 	requestedPaths := make(map[string]struct{})
@@ -299,6 +301,7 @@ func peekRecords(reader io.Reader, summary *SessionSummary) error {
 			return
 		}
 		typ, _ := rec["type"].(string)
+		chains = chains.read(typ, rec)
 		if !metadataRead && typ == "session_start" {
 			applySessionStart(summary, rec)
 			metadataRead = true
@@ -363,6 +366,7 @@ func peekRecords(reader io.Reader, summary *SessionSummary) error {
 			summary.FileCount = summary.FilesReadCount
 		}
 	}
+	chains.apply(summary)
 	return readErr
 }
 
@@ -546,6 +550,7 @@ type ReviewComment struct {
 
 // ViewSession holds fully parsed records for one session.
 type ViewSession struct {
+	Chains       *chainReport
 	Summary      SessionSummary
 	TokenUsage   TokenUsageSummary
 	requests     []*TaskCard
@@ -845,6 +850,7 @@ func readSession(reader io.Reader, sessionID string) (*ViewSession, error) {
 			return // skip malformed lines
 		}
 		typ := header.Type
+		vs.Chains = vs.Chains.read(typ, rec)
 		switch typ {
 		case "session_start":
 			applySessionStart(&vs.Summary, rec)
@@ -1098,6 +1104,7 @@ func readSession(reader io.Reader, sessionID string) (*ViewSession, error) {
 
 	vs.Summary.SessionID = sessionID
 	vs.Summary.CommentCount = len(vs.Comments)
+	vs.Chains.apply(&vs.Summary)
 	return vs, readErr
 }
 

@@ -44,6 +44,57 @@ func TestAttributorUsesReviewedRevisionAndLocatedLines(t *testing.T) {
 	}
 }
 
+func TestJointAttributionTracksRenamedAddedAndDeletedFiles(t *testing.T) {
+	ctx := context.Background()
+	repo, snapshot := t.TempDir(), t.TempDir()
+	gitAttributionTest(t, repo, "init", "-q")
+	gitAttributionTest(t, repo, "config", "user.name", "First")
+	gitAttributionTest(t, repo, "config", "user.email", "first@example.com")
+	write := func(file, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(repo, file), []byte(text+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("old.ts", "keep")
+	write("deleted.ts", "removed")
+	gitAttributionTest(t, repo, "add", ".")
+	gitAttributionTest(t, repo, "commit", "-qm", "base")
+	base := gitAttributionOutput(t, repo, "rev-parse", "HEAD")
+	gitAttributionTest(t, repo, "config", "user.name", "Second")
+	gitAttributionTest(t, repo, "config", "user.email", "second@example.com")
+	gitAttributionTest(t, repo, "mv", "old.ts", "new.ts")
+	gitAttributionTest(t, repo, "rm", "deleted.ts")
+	write("added.ts", "added")
+	gitAttributionTest(t, repo, "add", ".")
+	gitAttributionTest(t, repo, "commit", "-qm", "feature")
+	head := gitAttributionOutput(t, repo, "rev-parse", "HEAD")
+	input := InputResolution{ResolvedBase: "joint-base", ResolvedHead: "joint-head"}
+	if err := os.Mkdir(filepath.Join(snapshot, ".git"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	sources := JointSources{Base: input.ResolvedBase, Head: input.ResolvedHead,
+		Projects: map[string]JointSource{"web": {Repo: repo, Base: base, Head: head}}}
+	if err := sources.Write(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	a := NewAttributor(snapshot, input, nil)
+	a.UseJointSources()
+	for _, tc := range []struct {
+		d                 model.Diff
+		text, ref, commit string
+	}{
+		{model.Diff{IsRenamed: true, OldPath: "web/old.ts", NewPath: "web/new.ts"}, "keep", head, base},
+		{model.Diff{IsNew: true, NewPath: "web/added.ts"}, "added", head, head},
+		{model.Diff{IsDeleted: true, OldPath: "web/deleted.ts", NewPath: "/dev/null"}, "removed", base, base},
+	} {
+		got := a.Attribute(ctx, model.LlmComment{StartLine: 1, EndLine: 1, ExistingCode: tc.text}, &tc.d)
+		if got.Ref != tc.ref || len(got.Authors) != 1 || got.Authors[0].Commit != tc.commit {
+			t.Fatalf("wrong attribution for %s: %+v", tc.text, got)
+		}
+	}
+}
+
 func gitAttributionTest(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)

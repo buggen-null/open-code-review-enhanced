@@ -82,9 +82,10 @@ const (
 
 // ResolveOptions controls per-run endpoint resolution overrides.
 type ResolveOptions struct {
-	Provider string
-	Model    string
-	Context  context.Context
+	Provider        string
+	Model           string
+	Context         context.Context
+	EnvironmentOnly bool
 }
 
 // ResolveEndpoint resolves an endpoint without per-run overrides.
@@ -116,6 +117,16 @@ func ResolveEndpointWithOptions(configPath string, opts ResolveOptions) (Resolve
 		return ResolvedEndpoint{}, err
 	}
 
+	if opts.EnvironmentOnly {
+		ep, ok, err := tryOCREnv(opts.Model)
+		if err != nil {
+			return ResolvedEndpoint{}, err
+		}
+		if !ok {
+			return ResolvedEndpoint{}, fmt.Errorf("incomplete OCR environment endpoint")
+		}
+		return finalizeResolvedEndpoint("OCR environment", ep, env), nil
+	}
 	if opts.Provider != "" {
 		ep, ok, err := tryOCRConfig(configPath, opts)
 		if err != nil {

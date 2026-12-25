@@ -26,7 +26,21 @@ import (
 // session/telemetry records and the worker-pool submission, and stands in as a
 // code_comment's path when the model omitted one.
 func (r *Runner) executeToolCall(ctx context.Context, taskKey string, call llm.ToolCall, rec *session.TaskRecord, thinking string) tool.TaskCheckpoint {
+	gate, _ := ctx.Value(chainKey{}).(*chainGate)
+	if gate != nil && call.Function.Name == model.ChainTool {
+		r.RecordToolCall(model.ChainTool)
+		return gate.record(ctx, call.Function.Arguments, rec)
+	}
 	t := tool.OfName(call.Function.Name)
+
+	if gate != nil && t == tool.CodeComment && len(gate.pending) > 0 {
+		args, _ := parseToolArgs(call.Function.Arguments)
+		comments, _, _ := tool.ParseCommentsWithPath(args, taskKey)
+		for _, cm := range comments {
+			gate.rejected[rejectedFinding{cm.Path, cm.ExistingCode, cm.Content}] = true
+		}
+		return tool.Of("Error: use trace_call_chain first, then resubmit each finding unchanged. Missing files: " + gate.remaining())
+	}
 
 	if t == tool.TaskDone {
 		args, err := parseToolArgs(call.Function.Arguments)
@@ -34,6 +48,12 @@ func (r *Runner) executeToolCall(ctx context.Context, taskKey string, call llm.T
 			return tool.Of(fmt.Sprintf("Error parsing tool arguments for %s: %v", t.Name(), err))
 		}
 		rawState, hasState := args["state"]
+		if gate != nil && len(gate.pending) > 0 && rawState != "FAILED" {
+			return tool.Of("Error: trace_call_chain must cover these changed files before task_done: " + gate.remaining())
+		}
+		if gate != nil && len(gate.rejected) != 0 && rawState != "FAILED" {
+			return tool.Of(fmt.Sprintf("Error: resubmit %d rejected finding(s) unchanged with code_comment before task_done.", len(gate.rejected)))
+		}
 		if !hasState {
 			return tool.Complete()
 		}
@@ -99,6 +119,11 @@ func (r *Runner) executeToolCall(ctx context.Context, taskKey string, call llm.T
 			return r.toolFailureResult(taskKey, toolName, errMsg)
 		}
 
+		if gate != nil {
+			for _, cm := range comments {
+				delete(gate.rejected, rejectedFinding{cm.Path, cm.ExistingCode, cm.Content})
+			}
+		}
 		// Batched comments share the turn's thinking.
 		if thinking != "" {
 			for i := range comments {
@@ -126,6 +151,9 @@ func (r *Runner) executeToolCall(ctx context.Context, taskKey string, call llm.T
 					from := cm.Path
 					if to, ok := diff.RelocateAcrossFiles(cm, r.deps.AllDiffs()); ok {
 						located = true
+						if r.deps.DiffLookup != nil {
+							d = r.deps.DiffLookup(to)
+						}
 						r.RecordWarning("comment_refiled", to, fmt.Sprintf(
 							"comment filed against %s describes code in %s; re-filed", from, to))
 					}

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/alibaba/open-code-review/internal/diff"
 	"github.com/alibaba/open-code-review/internal/gitcmd"
 )
 
@@ -22,7 +23,7 @@ func prepareProject(ctx context.Context, p reviewProject, joint bool) error {
 		if joint {
 			args = append(args, "--no-checkout")
 		}
-		if err := runTaskCommand(ctx, "git", append(args, "--", p.GitURL, p.RepoDir)...); err != nil {
+		if err := runRemoteGit(ctx, p.GitURL, append(args, "--", p.GitURL, p.RepoDir)...); err != nil {
 			return err
 		}
 	}
@@ -33,10 +34,7 @@ func prepareProject(ctx context.Context, p reviewProject, joint bool) error {
 	if sameGitURL(string(remote), p.GitURL) {
 		return nil
 	}
-	if joint {
-		return fmt.Errorf("代码目录的 origin 和所选仓库不一致，请检查代码存放目录") // allow-non-english: viewer validation
-	}
-	return runTaskCommand(ctx, "git", "-C", p.RepoDir, "remote", "set-url", "origin", p.GitURL)
+	return fmt.Errorf("代码目录的 origin 和所选仓库不一致，请检查代码存放目录") // allow-non-english: viewer validation
 }
 
 func jointReviewBackground(item ReviewSubmission) string {
@@ -54,6 +52,7 @@ func jointReviewBackground(item ReviewSubmission) string {
 
 type projectTrees struct {
 	objects, format, base, head string
+	source                      diff.JointSource
 }
 
 func projectReviewTrees(ctx context.Context, p reviewProject, from, to string) (projectTrees, error) {
@@ -71,22 +70,28 @@ func projectReviewTrees(ctx context.Context, p reviewProject, from, to string) (
 		}
 		args = append(args, "+refs/heads/"+branch+":refs/remotes/"+ref)
 	}
-	if err := runTaskCommand(ctx, "git", args...); err != nil {
+	if err := runRemoteGit(ctx, p.GitURL, args...); err != nil {
 		return trees, fmt.Errorf("fetch %s and %s: %w", from, to, err)
 	}
 	read := func(args ...string) (string, error) {
 		out, err := runTaskCommandOutput(ctx, "git", append([]string{"-C", p.RepoDir}, args...)...)
 		return strings.TrimSuffix(string(out), "\n"), err
 	}
-	base, err := read("merge-base", "refs/remotes/"+from, "refs/remotes/"+to)
+	trees.source.Repo = p.RepoDir
+	head, err := read("rev-parse", "--verify", "refs/remotes/"+to+"^{commit}")
+	if err != nil {
+		return trees, err
+	}
+	base, err := read("merge-base", "refs/remotes/"+from, head)
 	if err != nil {
 		return trees, fmt.Errorf("cannot find merge base of %s and %s: %w", from, to, err)
 	}
+	trees.source.Base, trees.source.Head = base, head
 	trees.base, err = read("rev-parse", "--verify", base+"^{tree}")
 	if err != nil {
 		return trees, err
 	}
-	trees.head, err = read("rev-parse", "--verify", "refs/remotes/"+to+"^{tree}")
+	trees.head, err = read("rev-parse", "--verify", head+"^{tree}")
 	if err != nil {
 		return trees, err
 	}
@@ -106,6 +111,7 @@ func projectReviewTrees(ctx context.Context, p reviewProject, from, to string) (
 func prepareJointReview(ctx context.Context, item ReviewSubmission) (err error) {
 	from, to := remoteRef(item.BaseBranch), remoteRef(item.TargetBranch)
 	var alternates, base, head strings.Builder
+	sources := diff.JointSources{Projects: make(map[string]diff.JointSource)}
 	var format string
 	for _, p := range item.Projects {
 		trees, err := projectReviewTrees(ctx, p, from, to)
@@ -116,6 +122,7 @@ func prepareJointReview(ctx context.Context, item ReviewSubmission) (err error) 
 			return fmt.Errorf("%s: cannot combine Git object formats %s and %s", p.Name(), format, trees.format)
 		}
 		format = trees.format
+		sources.Projects[p.snapshotName()] = trees.source
 		fmt.Fprintln(&alternates, trees.objects)
 		fmt.Fprintf(&base, "040000 tree %s\t%s\x00", trees.base, p.snapshotName())
 		fmt.Fprintf(&head, "040000 tree %s\t%s\x00", trees.head, p.snapshotName())
@@ -155,10 +162,14 @@ func prepareJointReview(ctx context.Context, item ReviewSubmission) (err error) 
 		if err != nil {
 			return fmt.Errorf("create %s snapshot: %w", side.ref, err)
 		}
-		parent = strings.TrimSpace(string(commit))
+		sources.Base, sources.Head = parent, strings.TrimSpace(string(commit))
+		parent = sources.Head
 		if err := runTaskCommand(ctx, "git", "-C", dir, "update-ref", "refs/remotes/"+side.ref, parent); err != nil {
 			return err
 		}
+	}
+	if err := sources.Write(dir); err != nil {
+		return fmt.Errorf("record joint review revisions: %w", err)
 	}
 	return runTaskCommand(ctx, "git", "-C", dir, "update-ref", "HEAD", parent)
 }

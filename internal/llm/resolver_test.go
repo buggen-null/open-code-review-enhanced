@@ -315,6 +315,25 @@ func TestResolveEndpoint_ConfigPrecedesOCREnvironment(t *testing.T) {
 	}
 }
 
+func TestResolveEndpoint_EnvironmentOnly(t *testing.T) {
+	clearAllEnv(t)
+	path, _ := writeResolverConfig(t, configFile{Llm: llmFileConfig{
+		URL: "https://config.example.com/v1", AuthToken: "config-token", Model: "config-model",
+	}})
+	opts := ResolveOptions{EnvironmentOnly: true}
+	if _, err := ResolveEndpointWithOptions(path, opts); err == nil {
+		t.Fatal("incomplete gateway silently used server credentials")
+	}
+	t.Setenv("OCR_LLM_URL", "https://gateway.example.com/v1")
+	t.Setenv("OCR_LLM_TOKEN", "env-token")
+	t.Setenv("OCR_LLM_MODEL", "env-model")
+	t.Setenv("OCR_LLM_PROTOCOL", "openai-responses")
+	ep, err := ResolveEndpointWithOptions(path, opts)
+	if err != nil || ep.Model != "env-model" || ep.Protocol != ProtocolOpenAIResponses || ep.Token != "env-token" || ep.URL != "https://gateway.example.com/v1" {
+		t.Fatalf("wrong gateway endpoint: %v", err)
+	}
+}
+
 func TestResolveEndpoint_ConfigPrecedesClaudeCodeEnvironment(t *testing.T) {
 	clearAllEnv(t)
 	t.Setenv("OCR_LLM_URL", "https://incomplete.example.com/v1")

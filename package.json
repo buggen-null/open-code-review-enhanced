@@ -1,6 +1,6 @@
 {
   "name": "open-code-review-enhanced",
-  "version": "2.1.4-upstream.1.14.14",
+  "version": "2.1.5-upstream.1.14.14",
   "description": "AI code review CLI with Chinese workflows, web review tasks, session comparisons and report exports",
   "bin": {
     "ocr": "bin/ocr.js"
@@ -50,7 +50,8 @@
     "docs/release-notes-2.1.1.md",
     "docs/release-notes-2.1.2-upstream.1.14.4.md",
     "docs/release-notes-2.1.3-upstream.1.14.14.md",
-    "docs/release-notes-2.1.4-upstream.1.14.14.md"
+    "docs/release-notes-2.1.4-upstream.1.14.14.md",
+    "docs/release-notes-2.1.5-upstream.1.14.14.md"
   ],
   "scripts": {
     "postinstall": "node scripts/install.js",
@@ -78,12 +79,12 @@
     }
   },
   "optionalDependencies": {
-    "open-code-review-enhanced-darwin-arm64": "2.1.4-upstream.1.14.14",
-    "open-code-review-enhanced-darwin-x64": "2.1.4-upstream.1.14.14",
-    "open-code-review-enhanced-linux-arm64": "2.1.4-upstream.1.14.14",
-    "open-code-review-enhanced-linux-x64": "2.1.4-upstream.1.14.14",
-    "open-code-review-enhanced-win32-arm64": "2.1.4-upstream.1.14.14",
-    "open-code-review-enhanced-win32-x64": "2.1.4-upstream.1.14.14"
+    "open-code-review-enhanced-darwin-arm64": "2.1.5-upstream.1.14.14",
+    "open-code-review-enhanced-darwin-x64": "2.1.5-upstream.1.14.14",
+    "open-code-review-enhanced-linux-arm64": "2.1.5-upstream.1.14.14",
+    "open-code-review-enhanced-linux-x64": "2.1.5-upstream.1.14.14",
+    "open-code-review-enhanced-win32-arm64": "2.1.5-upstream.1.14.14",
+    "open-code-review-enhanced-win32-x64": "2.1.5-upstream.1.14.14"
   },
   "engines": {
     "node": ">=14"

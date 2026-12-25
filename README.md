@@ -1,4 +1,4 @@
-> 上游集成测试版支持前后端联合评审。填一组分支、勾选多个项目，在同一会话查看结果。 [`2.1.4-upstream.1.14.14`](docs/release-notes-2.1.4-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> 联合评审新增业务调用链报告，按原仓库显示代码修改人。网页支持切换模型、更新密钥和配置公共仓库。 [`2.1.5-upstream.1.14.14`](docs/release-notes-2.1.5-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 
 # Open Code Review Enhanced · 中文增强版
 

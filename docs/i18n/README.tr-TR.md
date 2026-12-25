@@ -1,4 +1,4 @@
-> Test sürümünde aynı iki dalı seçerek ön yüzü ve birden fazla arka uç hizmetini tek oturumda inceleyebilirsiniz. [`2.1.4-upstream.1.14.14`](../release-notes-2.1.4-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> Çok projeli incelemede çağrı zincirleri ve kaynak depodaki kod değişikliklerinin yazarları gösterilir. Web arayüzünde model değiştirebilir, anahtarları yenileyebilir ve paylaşılan depoları yapılandırabilirsiniz. [`2.1.5-upstream.1.14.14`](../release-notes-2.1.5-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 >
 > `feature/order` ve `main` dallarını her depoya gönderin. `/submit` sayfasında iki dalı bir kez girip projeleri seçin. Tek proje için mevcut akış korunur. Birden fazla proje aynı oturumda incelenir.
 

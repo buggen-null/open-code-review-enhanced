@@ -5,7 +5,12 @@ package diff
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +29,46 @@ type Attributor struct {
 	mu        sync.Mutex
 	cache     map[string]model.CodeAttribution
 	workspace bool
+	projects  map[string]JointSource
+}
+
+// JointSources binds synthetic review commits to each checkout's immutable
+// revisions. It lives only in the private metadata of the temporary repository.
+type JointSources struct {
+	Base, Head string
+	Projects   map[string]JointSource
+}
+
+type JointSource struct {
+	Repo, Base, Head string
+}
+
+const jointSourcesFile = "ocr-joint-sources.json"
+
+func (s JointSources) Write(repo string) error {
+	data, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(repo, ".git", jointSourcesFile), data, 0600)
+}
+
+var commitID = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
+
+// UseJointSources must be called before the first lookup. An empty map
+// prevents fallback to the synthetic author if the metadata is missing.
+func (a *Attributor) UseJointSources() {
+	a.projects = make(map[string]JointSource)
+	data, err := os.ReadFile(filepath.Join(a.repo, ".git", jointSourcesFile))
+	var s JointSources
+	if err != nil || json.Unmarshal(data, &s) != nil || s.Base != a.input.ResolvedBase || s.Head != a.input.ResolvedHead {
+		return
+	}
+	for name, src := range s.Projects {
+		if filepath.IsAbs(src.Repo) && commitID.MatchString(src.Head) && commitID.MatchString(src.Base) {
+			a.projects[name] = src
+		}
+	}
 }
 
 // MarkWorkspace makes all successful line matches uncommitted. A workspace
@@ -44,7 +89,7 @@ func (a *Attributor) Attribute(ctx context.Context, cm model.LlmComment, d *mode
 	if d == nil || cm.StartLine < 1 || cm.EndLine < cm.StartLine || cm.ExistingCode == "" {
 		return &result
 	}
-	if d.IsDeleted || d.NewPath == "/dev/null" {
+	if cm.OldSide || d.IsDeleted || d.NewPath == "/dev/null" {
 		result.Ref, result.Path, result.Side = a.input.ResolvedBase, d.OldPath, "old"
 	} else {
 		result.Ref, result.Path, result.Side = a.input.ResolvedHead, d.NewPath, "new"
@@ -57,6 +102,19 @@ func (a *Attributor) Attribute(ctx context.Context, cm model.LlmComment, d *mode
 		result.Reason = "missing_revision"
 		return &result
 	}
+	repo, file := a.repo, result.Path
+	if a.projects != nil {
+		name, relative, ok := strings.Cut(result.Path, "/")
+		source, found := a.projects[name]
+		if !ok || !found || !fs.ValidPath(relative) || relative == "." {
+			result.Ref, result.Reason = "", "missing_project_revision"
+			return &result
+		}
+		repo, file, result.Ref = source.Repo, relative, source.Head
+		if result.Side == "old" {
+			result.Ref = source.Base
+		}
+	}
 	key := fmt.Sprintf("%s:%s:%s:%d:%d", result.Ref, result.Side, result.Path, cm.StartLine, cm.EndLine)
 	a.mu.Lock()
 	cached, ok := a.cache[key]
@@ -66,12 +124,12 @@ func (a *Attributor) Attribute(ctx context.Context, cm model.LlmComment, d *mode
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	out, err := a.runner.Output(ctx, a.repo, "rev-parse", "--is-shallow-repository")
+	out, err := a.runner.Output(ctx, repo, "rev-parse", "--is-shallow-repository")
 	if err != nil || strings.TrimSpace(string(out)) != "false" {
 		result.Reason = "incomplete_history"
 		return &result
 	}
-	out, err = a.runner.Output(ctx, a.repo, "--no-pager", "blame", "--line-porcelain", "-L", fmt.Sprintf("%d,%d", cm.StartLine, cm.EndLine), result.Ref, "--", result.Path)
+	out, err = a.runner.Output(ctx, repo, "--no-pager", "blame", "--line-porcelain", "-L", fmt.Sprintf("%d,%d", cm.StartLine, cm.EndLine), result.Ref, "--", file)
 	if err != nil {
 		result.Reason = "git_lookup_failed"
 		return &result

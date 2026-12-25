@@ -70,6 +70,12 @@ type Runner struct {
 
 func NewRunner(deps Deps) *Runner {
 	runner := &Runner{deps: deps}
+	graceTrace := ""
+	for _, def := range deps.MainToolDefs {
+		if def.Function.Name == model.ChainTool {
+			graceTrace = "- Submit outstanding trace_call_chain evidence before code_comment or task_done.\n"
+		}
+	}
 	messages := make([]llmloop.MessageTemplate, 0, len(deps.Template.MemoryCompressionTask.Messages))
 	for _, message := range deps.Template.MemoryCompressionTask.Messages {
 		messages = append(messages, llmloop.MessageTemplate{Role: message.Role, Content: message.Content})
@@ -108,7 +114,7 @@ func NewRunner(deps Deps) *Runner {
 			Tools: graceRoundToolDefs(deps.MainToolDefs),
 			Messages: []llm.Message{llm.NewTextMessage("user",
 				"Your review budget is exhausted. This is your FINAL round. You may ONLY:\n"+
-					"- Call code_comment to submit any findings you have identified but not yet reported.\n"+
+					graceTrace+"- Call code_comment to submit any findings you have identified but not yet reported.\n"+
 					"- Call task_done if you have nothing more to report.\n"+
 					"No other tools are available. Do not attempt further analysis.")},
 		},
@@ -156,11 +162,11 @@ func (r *Runner) recordGraceRoundLimit(taskKey string, stop llmloop.MainLoopStop
 }
 
 // graceRoundToolDefs returns the subset of tool definitions containing only
-// code_comment and task_done.
+// code_comment, joint review evidence and task_done.
 func graceRoundToolDefs(defs []llm.ToolDef) []llm.ToolDef {
 	out := make([]llm.ToolDef, 0, 2)
 	for _, d := range defs {
-		if d.Function.Name == "code_comment" || d.Function.Name == "task_done" {
+		if d.Function.Name == "code_comment" || d.Function.Name == "task_done" || d.Function.Name == model.ChainTool {
 			out = append(out, d)
 		}
 	}

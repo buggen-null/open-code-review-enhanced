@@ -1,4 +1,4 @@
-> テスト版では、ブランチの組を一度指定するだけで、フロントエンドと複数のバックエンドをまとめてレビューできます。 [`2.1.4-upstream.1.14.14`](../release-notes-2.1.4-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> 複数プロジェクトのレビューで呼び出し経路と元のリポジトリの変更者を確認できます。Web 画面でモデルの切り替え、キーの更新、共有リポジトリの設定ができます。 [`2.1.5-upstream.1.14.14`](../release-notes-2.1.5-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 >
 > `upstream` 版の `/submit` では、各リポジトリにプッシュ済みの `feature/order` と `main` を一度指定します。1 件だけ選ぶと通常のレビュー、複数選ぶと 1 つのセッションでの合同レビューになります。
 

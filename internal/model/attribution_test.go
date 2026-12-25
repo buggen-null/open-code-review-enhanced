@@ -11,6 +11,14 @@ func TestRemoveAttributionLine(t *testing.T) {
 	if got := RemoveAttributionLine(content); got != want {
 		t.Fatalf("RemoveAttributionLine = %q, want %q", got, want)
 	}
+	for _, line := range []string{
+		"**代码段最后修改人：** OCR <ocr@localhost> (L23-L23)", // allow-non-english: localized Markdown label
+		"**Last modified by**: model guess",
+	} {
+		if got := RemoveAttributionLine("Finding\n" + line + "\nFix"); got != "Finding\nFix" {
+			t.Errorf("unexpected attribution in %q", got)
+		}
+	}
 }
 
 func TestRemoveFindingHeading(t *testing.T) {

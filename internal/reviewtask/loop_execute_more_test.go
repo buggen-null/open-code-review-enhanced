@@ -278,6 +278,41 @@ func TestExecuteToolCall_CodeCommentAsyncPool(t *testing.T) {
 	}
 }
 
+func TestAttributionAfterCrossProjectRelocation(t *testing.T) {
+	collector := tool.NewCommentCollector()
+	reg := tool.NewRegistry()
+	reg.Register(&tool.CodeCommentProvider{Collector: collector})
+	reg.Freeze()
+	diffs := []model.Diff{
+		{NewPath: "web/a.go", NewFileContent: "current"},
+		{OldPath: "api/b.go", NewPath: "/dev/null", IsDeleted: true, Diff: "@@ -1 +0,0 @@\n-removed\n"},
+	}
+	r := NewRunner(Deps{
+		Tools: reg, CommentCollector: collector,
+		AllDiffs: func() []model.Diff { return diffs },
+		DiffLookup: func(path string) *model.Diff {
+			for i := range diffs {
+				if diffs[i].OldPath == path || diffs[i].NewPath == path {
+					return &diffs[i]
+				}
+			}
+			return nil
+		},
+		AttributeComment: func(_ context.Context, cm model.LlmComment, d *model.Diff) *model.CodeAttribution {
+			if d != &diffs[1] || cm.Path != "api/b.go" || !cm.OldSide {
+				t.Fatalf("wrong source after relocation: %+v, %+v", cm, d)
+			}
+			return &model.CodeAttribution{Path: cm.Path}
+		},
+	})
+	r.executeToolCall(context.Background(), "web/a.go", llm.ToolCall{Function: llm.FunctionCall{
+		Name: tool.CodeComment.Name(), Arguments: `{"comments":[{"content":"issue","existing_code":"removed","path":"web/a.go"}]}`,
+	}}, nil, "")
+	if got := collector.Comments(); len(got) != 1 || got[0].CodeAttribution == nil {
+		t.Fatal("missing attribution")
+	}
+}
+
 func TestExecuteToolCall_CodeCommentAsyncPoolHonorsCancellation(t *testing.T) {
 	collector := tool.NewCommentCollector()
 	pool := NewCommentWorkerPool(1)
