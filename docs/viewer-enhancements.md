@@ -2,6 +2,19 @@
 
 Start the local viewer with `ocr viewer`. On Windows, the npm launcher is `ocr.cmd`.
 
+## Joint review across projects
+
+For a change spanning `web`, `orders` and `billing`, push the same feature branch to each remote, then open **Submit review**.
+
+1. Enter the review branch (for example, `feature/order`) and base branch (`main`) once.
+2. Select the projects. The list includes previous submissions and Git repositories under `OCR_HOME/repos`. You can also open **Add Git repositories** and paste one URL per line, including alongside existing selections.
+3. Choose **Queue review**. The submitter and additional instructions are optional for joint reviews. For example, ask the reviewer to check that the order form, API and billing event use the same currency units.
+4. Open the single result session from the task list. Findings use paths such as `web/src/order.ts` and `orders/src/OrderController.java`.
+
+Each repository needs both remote branches, a distinct project name and its own checkout directory. A failed fetch or missing merge base stops the joint review. Correct the issue and resubmit the task. Unpushed edits are excluded and existing checkouts stay on their current branches.
+
+The viewer combines each project's merge base and review tip into two snapshots in a temporary Git repository. The reviewer can read across projects to check API and event contracts, even when a large change is split into several review groups. The viewer keeps one session and removes the temporary repository after the run. Session resume remains available for single-project reviews only.
+
 ## Markdown reports
 
 Use **Markdown** in the sessions list or **Export Markdown** on a session page.

@@ -1,6 +1,6 @@
 {
   "name": "open-code-review-enhanced-linux-x64",
-  "version": "2.1.3-upstream.1.14.14",
+  "version": "2.1.4-upstream.1.14.14",
   "description": "Platform binary for open-code-review (linux x64)",
   "os": [
     "linux"

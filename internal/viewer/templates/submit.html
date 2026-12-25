@@ -6,12 +6,48 @@ Copyright 2026 alibaba/open-code-review Contributors
 <html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>提交审核 - Open Code Review</title><link rel="stylesheet" href="static/style.css"><script src="static/submissions.js" defer></script></head>
 <body>{{template "app-header" .}}
 <main class="submissions-page">
-  <div class="page-heading page-heading-with-tools"><div><p class="eyebrow">审核工作台</p><h1>提交审核</h1><p class="page-subtitle">准备仓库、更新远程分支后，将任务加入审核队列。</p></div><a class="button button-secondary" href="tasks">返回任务</a></div>
+  <div class="page-heading page-heading-with-tools"><div><p class="eyebrow">审核工作台</p><h1>提交审核</h1><p class="page-subtitle">填写一组分支，选择一个或多个项目。多个项目将合并到同一次评审中。</p></div><a class="button button-secondary" href="tasks">返回任务</a></div>
   <section class="submission-form-card"><form method="post" action="submit" class="submission-form" novalidate>
-    <h2>仓库信息</h2><div class="form-grid"><label>Git 仓库地址<input name="git_url" type="text" required value="{{.GitURL}}" placeholder="https://example.com/team/project.git"></label><label>代码存放目录<input name="repo_dir" type="text" value="{{.RepoDir}}" placeholder="默认：{{.RepoRoot}}"></label></div>
-    <h2>审核范围</h2><div class="form-grid"><label>审核分支<input name="target_branch" type="text" required value="{{.TargetBranch}}" placeholder="feature/example"></label><label>对比分支<input name="base_branch" type="text" required value="{{.BaseBranch}}" placeholder="main"></label><label>恢复会话 ID<input name="resume_session_id" type="text" value="{{.ResumeSessionID}}" placeholder="可选"></label></div>
-    <h2>审核选项</h2><div class="form-grid"><label>提交人<input name="submitted_by" type="text" required value="{{.SubmittedBy}}" autocomplete="name"></label></div><label class="checkbox-label"><input name="default_prompt" type="checkbox"{{if .DefaultPrompt}} checked{{end}}> 使用默认内置提示词（等同于 --default-prompt）</label><label class="extra-prompt-field">扩展提示词<textarea name="extra_prompt" rows="10" maxlength="100000" placeholder="可选：补充本次审核的重点、业务背景或特殊要求">{{.ExtraPrompt}}</textarea></label>
-    <p class="form-help">执行前会运行 <code>git fetch origin</code>，审核使用 fetch 后的 <code>origin/</code> 分支引用；不会 checkout 或 pull。</p><button class="button button-primary" type="submit">提交到审核队列</button>
+    <h2>审核范围</h2>
+    <div class="form-grid">
+      <label>审核分支<input name="target_branch" type="text" required value="{{.TargetBranch}}" placeholder="feature/example"></label>
+      <label>对比分支<input name="base_branch" type="text" required value="{{.BaseBranch}}" placeholder="main"></label>
+    </div>
+    <section class="project-picker" aria-labelledby="project-heading">
+      <div class="project-heading">
+        <h2 id="project-heading">涉及项目</h2>
+        <span class="project-count" aria-live="polite" data-project-count data-i18n-skip></span>
+      </div>
+      {{if .Projects}}
+      <label class="project-search"><span class="sr-only">搜索项目</span><input type="search" placeholder="搜索项目名称或 Git 地址" data-project-search></label>
+      <div class="project-list">
+        {{range .Projects}}
+        <label class="project-choice" data-i18n-skip title="{{.RepoDir}}">
+          <input type="checkbox" name="project" value="{{.Key}}"{{if index $.Selected .Key}} checked{{end}}>
+          <span><strong>{{.Name}}</strong><small>{{.GitURL}}</small></span>
+        </label>
+        {{end}}
+      </div>
+      <p class="form-help" data-no-projects hidden>没有匹配的项目，可在下方添加仓库。</p>
+      {{end}}
+      <details class="project-manual"{{if or (not .Projects) .GitURL}} open{{end}}>
+        <summary>添加 Git 仓库</summary>
+        <div class="form-grid">
+          <label>Git 仓库地址（每行一个）<textarea name="git_url" rows="3" spellcheck="false" placeholder="https://example.com/team/web.git&#10;https://example.com/team/api.git">{{.GitURL}}</textarea></label>
+          <label>代码存放目录<input name="repo_dir" type="text" value="{{.RepoDir}}" placeholder="默认：{{.RepoRoot}}"><small class="form-help">仅用于新填的仓库。多个仓库会分别使用项目子目录。</small></label>
+        </div>
+      </details>
+      <p class="form-help" data-joint-hint hidden>联合评审会核对前后端接口和服务间调用，在同一会话中按项目路径展示问题。所有项目都需要有这两个远程分支。</p>
+    </section>
+    <h2>审核选项</h2>
+    <div class="form-grid">
+      <label>提交人<input name="submitted_by" type="text" value="{{.SubmittedBy}}" autocomplete="name" placeholder="联合评审可选"></label>
+      <label data-resume-field>恢复会话 ID<input name="resume_session_id" type="text" value="{{.ResumeSessionID}}" placeholder="可选"></label>
+    </div>
+    <label class="checkbox-label"><input name="default_prompt" type="checkbox"{{if .DefaultPrompt}} checked{{end}}> 使用默认内置提示词（等同于 --default-prompt）</label>
+    <label class="extra-prompt-field">扩展提示词<textarea name="extra_prompt" rows="6" maxlength="100000" placeholder="可选：补充本次审核的重点、业务背景或特殊要求">{{.ExtraPrompt}}</textarea></label>
+    <p class="form-help">使用远程分支的最新提交，不包含本地未推送的改动。不会切换已有项目的分支。</p>
+    <button class="button button-primary" type="submit">提交到审核队列</button>
   </form></section>
 <div class="submission-error-modal" data-submission-error hidden><div class="submission-error-backdrop" data-submission-error-close></div><section class="submission-error-dialog" role="dialog" aria-modal="true" aria-labelledby="submission-error-title"><div class="submission-error-icon" aria-hidden="true">!</div><div><h2 id="submission-error-title">提交失败</h2><p data-submission-error-message>请检查表单内容后重试。</p></div><button class="button button-primary" type="button" data-submission-error-close>知道了</button></section></div>
 </main></body></html>

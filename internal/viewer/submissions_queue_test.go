@@ -18,11 +18,11 @@ func TestCancelPreventsLateWorkerUpdate(t *testing.T) {
 	q := &reviewQueue{
 		path:   filepath.Join(t.TempDir(), "submissions.json"),
 		limit:  defaultReviewLimit,
-		active: make(map[string]context.CancelFunc),
+		active: make(map[string]activeReview),
 		items:  []ReviewSubmission{{ID: "task-1", Status: "running"}},
 	}
 	_, cancel := context.WithCancel(context.Background())
-	q.active["task-1"] = cancel
+	q.active["task-1"] = activeReview{cancel: cancel}
 
 	if !q.cancel("task-1") {
 		t.Fatal("cancel() = false, want true")
@@ -41,7 +41,7 @@ func TestTerminalTaskRejectsLateWorkerUpdate(t *testing.T) {
 	q := &reviewQueue{
 		path:   filepath.Join(t.TempDir(), "submissions.json"),
 		limit:  defaultReviewLimit,
-		active: make(map[string]context.CancelFunc),
+		active: make(map[string]activeReview),
 		items:  []ReviewSubmission{{ID: "task-1", Status: "running"}},
 	}
 	q.update("task-1", "failed", "session-1", "review session ended with failures")
@@ -83,11 +83,11 @@ func TestRemoveSessionCancelsTaskBeforeSessionIDIsKnown(t *testing.T) {
 	q := &reviewQueue{
 		path:   filepath.Join(t.TempDir(), "submissions.json"),
 		limit:  defaultReviewLimit,
-		active: make(map[string]context.CancelFunc),
+		active: make(map[string]activeReview),
 		items:  []ReviewSubmission{{ID: "task-1", RepoDir: filepath.Join("/tmp", "crm"), Status: "running"}},
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	q.active["task-1"] = cancel
+	q.active["task-1"] = activeReview{cancel: cancel, projects: q.items[0].projects()}
 	q.removeSession("crm", "")
 	select {
 	case <-ctx.Done():
@@ -96,6 +96,10 @@ func TestRemoveSessionCancelsTaskBeforeSessionIDIsKnown(t *testing.T) {
 	}
 	if len(q.items) != 0 {
 		t.Fatalf("items after session deletion = %d, want 0", len(q.items))
+	}
+	q.items = append(q.items, ReviewSubmission{ID: "next", Status: "queued", RepoDir: filepath.Join("/tmp", "crm")})
+	if q.nextQueuedLocked() != -1 {
+		t.Fatal("deleted session released a worker's checkout before cleanup")
 	}
 }
 

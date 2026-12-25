@@ -1,4 +1,6 @@
-> Versão de teste: correções nos filtros de arquivos, nas tentativas e no estado da revisão. [`2.1.3-upstream.1.14.14`](../release-notes-2.1.3-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> Na versão de teste, escolha um único par de branches para revisar o front-end e vários serviços de back-end na mesma sessão. [`2.1.4-upstream.1.14.14`](../release-notes-2.1.4-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+>
+> Envie as branches `feature/order` e `main` para cada repositório. Em `/submit`, informe o par de branches uma vez e selecione os projetos. Um projeto segue o fluxo habitual. Vários projetos compartilham uma sessão.
 
 <div align="center">
   <a href="https://open-codereview.ai">

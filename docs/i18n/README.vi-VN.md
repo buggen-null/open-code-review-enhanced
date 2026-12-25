@@ -1,4 +1,6 @@
-> Bản thử nghiệm: sửa bộ lọc tệp, lần thử lại và trạng thái đánh giá. [`2.1.3-upstream.1.14.14`](../release-notes-2.1.3-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> Trong bản thử nghiệm, bạn chỉ cần chọn một cặp nhánh để đánh giá giao diện và nhiều dịch vụ phía máy chủ trong cùng một phiên. [`2.1.4-upstream.1.14.14`](../release-notes-2.1.4-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+>
+> Đẩy hai nhánh `feature/order` và `main` lên từng kho mã. Tại `/submit`, nhập tên hai nhánh một lần rồi chọn dự án. Một dự án vẫn dùng quy trình cũ. Nhiều dự án được đánh giá chung trong một phiên.
 
 <div align="center">
   <a href="https://open-codereview.ai">

@@ -1,6 +1,6 @@
 {
   "name": "open-code-review-enhanced-win32-x64",
-  "version": "2.1.3-upstream.1.14.14",
+  "version": "2.1.4-upstream.1.14.14",
   "description": "Platform binary for open-code-review (win32 x64)",
   "os": [
     "win32"

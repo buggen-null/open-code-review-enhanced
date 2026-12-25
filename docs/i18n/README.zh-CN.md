@@ -1,4 +1,4 @@
-> 上游集成测试版：修正漏审文件、无进展重试及网页会话状态。 [`2.1.3-upstream.1.14.14`](../release-notes-2.1.3-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> 上游集成测试版支持前后端联合评审。填一组分支、勾选多个项目，在同一会话查看结果。 [`2.1.4-upstream.1.14.14`](../release-notes-2.1.4-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 
 # Open Code Review Enhanced · 中文增强版
 
@@ -43,6 +43,7 @@ ocr --version
 安装包名为 `open-code-review-enhanced`，可执行命令为 `ocr`。如果已全局安装其他提供 `ocr` 命令的包，请先处理命令冲突。
 
 - `latest`：正式版，当前为 `2.1.1`。
+- `upstream` 用于上游集成测试。本版可用 `npm install -g open-code-review-enhanced@upstream` 安装。
 - `test`：独立测试通道，按需通过 `npm install -g open-code-review-enhanced@test` 安装。
 
 ### macOS（Mac 终端）
@@ -159,6 +160,8 @@ ocr viewer --addr 127.0.0.1:5483
 在浏览器打开 [http://127.0.0.1:5483](http://127.0.0.1:5483)，查看仓库、会话和审查任务，切换语言，提交新任务，跟踪进度并打开对应结果。
 
 以上命令仅允许本机访问。其他电脑访问请使用 `ocr viewer --addr 0.0.0.0:5483 --open=never`，浏览器访问服务器实际 IP，并按下方“网页访问地址与端口放行”配置网络。
+
+**多项目联合评审（`upstream`）** 在「提交审核」填一次审核分支和对比分支，例如 `feature/order` 和 `main`，再勾选前端与后端项目。两个分支都要推送到各仓库。只选一个项目沿用原流程，选择多个项目会生成一个联合会话。
 
 ### 4. 对比和导出结果
 

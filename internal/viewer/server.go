@@ -4,7 +4,6 @@
 package viewer
 
 import (
-	"context"
 	"embed"
 	"fmt"
 	"html/template"
@@ -200,7 +199,7 @@ func newMux(root string) *http.ServeMux {
 	mux := http.NewServeMux()
 	queue, err := newReviewQueue(root, configuredReviewLimit())
 	if err != nil {
-		queue = &reviewQueue{path: filepath.Join(root, "review-submissions.json"), repoRoot: "", limit: configuredReviewLimit(), active: make(map[string]context.CancelFunc)}
+		queue = &reviewQueue{path: filepath.Join(root, "review-submissions.json"), repoRoot: "", limit: configuredReviewLimit(), active: make(map[string]activeReview)}
 	}
 
 	// Static assets.

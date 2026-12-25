@@ -190,7 +190,21 @@ body {
 .submission-form { display: grid; gap: var(--space-4); }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
 .form-grid label { display: grid; gap: var(--space-1); font-weight: 600; color: var(--text-strong); }
-.form-grid input { width: 100%; padding: .6rem .7rem; border: 1px solid var(--btn-border); border-radius: var(--radius-sm); background: var(--input-bg); color: var(--text); }
+.form-grid input, .form-grid textarea, .project-search input { width: 100%; padding: .6rem .7rem; border: 1px solid var(--btn-border); border-radius: var(--radius-sm); background: var(--input-bg); color: var(--text); font: inherit; font-weight: 400; }
+.submission-form [hidden] { display: none; }
+.project-picker { display: grid; gap: var(--space-3); min-width: 0; }
+.project-heading { display: flex; gap: var(--space-3); align-items: baseline; }
+.project-count, .joint-label { color: var(--link); font-size: .875rem; font-weight: 600; }
+.project-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: var(--space-2); max-height: 18rem; overflow-y: auto; }
+.project-choice { display: flex; align-items: center; gap: var(--space-3); padding: .75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+.project-choice:hover { background: var(--hover-row); }
+.project-choice:has(:checked) { border-color: var(--link); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.project-choice input { flex: none; accent-color: var(--link); }
+.project-choice span { min-width: 0; overflow-wrap: anywhere; }
+.project-choice small { display: block; margin-top: .2rem; color: var(--text-secondary); }
+.project-manual summary { cursor: pointer; color: var(--link); font-weight: 600; }
+.project-manual .form-grid { margin-top: var(--space-3); align-items: start; }
+.project-manual textarea { resize: vertical; }
 .checkbox-label { display: flex; gap: var(--space-2); align-items: center; font-weight: 600; }
 .form-help { color: var(--text-secondary); font-size: .875rem; }
 .inline-form { display: inline; margin-left: var(--space-2); }
@@ -224,7 +238,13 @@ nav.breadcrumb {
 .task-stats div { display: flex; flex-direction: column; gap: .15rem; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .task-stats strong { color: var(--text-strong); font-size: 1.5rem; }
 .task-stats span { color: var(--text-secondary); font-size: .875rem; }
-.submission-form h2 { color: var(--text-strong); font-size: 1rem; margin-top: var(--space-2); }
+.submissions-page p { padding: 0; }
+.submission-form h2 { color: var(--text-strong); font-size: 1rem; margin: var(--space-2) 0 0; }
+.submission-form .form-help { font-weight: 400; line-height: 1.5; }
+.submission-form .extra-prompt-field textarea { min-height: 8rem; }
+@media (prefers-color-scheme: dark) {
+    .submission-form .button-primary { color: #082514 !important; }
+}
 @media (max-width: 800px) { .task-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .workbench-tab { padding-inline: .45rem; font-size: .85rem; } }
 
 @supports (backdrop-filter: blur(12px)) and (background: color-mix(in srgb, red 50%, blue)) {

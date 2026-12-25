@@ -1,4 +1,6 @@
-> Versi uji: perbaikan filter berkas, percobaan ulang, dan status peninjauan. [`2.1.3-upstream.1.14.14`](../release-notes-2.1.3-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> Pada versi uji, cukup pilih satu pasang cabang untuk meninjau frontend dan beberapa layanan backend dalam satu sesi. [`2.1.4-upstream.1.14.14`](../release-notes-2.1.4-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+>
+> Kirim cabang `feature/order` dan `main` ke tiap repositori. Di `/submit`, masukkan kedua nama cabang sekali lalu pilih proyek. Satu proyek mengikuti alur biasa. Beberapa proyek ditinjau dalam satu sesi.
 
 <div align="center">
   <a href="https://open-codereview.ai">

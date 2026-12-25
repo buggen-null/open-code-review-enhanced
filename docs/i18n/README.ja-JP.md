@@ -1,4 +1,6 @@
-> 上流統合テスト版：ファイルの除外判定、再試行、レビュー状態を修正。 [`2.1.3-upstream.1.14.14`](../release-notes-2.1.3-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> テスト版では、ブランチの組を一度指定するだけで、フロントエンドと複数のバックエンドをまとめてレビューできます。 [`2.1.4-upstream.1.14.14`](../release-notes-2.1.4-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+>
+> `upstream` 版の `/submit` では、各リポジトリにプッシュ済みの `feature/order` と `main` を一度指定します。1 件だけ選ぶと通常のレビュー、複数選ぶと 1 つのセッションでの合同レビューになります。
 
 # Open Code Review Enhanced · 拡張版
 

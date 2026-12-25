@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/alibaba/open-code-review/internal/ocrhome"
 	"io"
 	"net"
 	"net/http"
@@ -27,6 +26,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/alibaba/open-code-review/internal/ocrhome"
 	reviewSession "github.com/alibaba/open-code-review/internal/session"
 )
 
@@ -74,22 +74,29 @@ func configuredReviewTaskTimeout() int {
 }
 
 type ReviewSubmission struct {
-	ID              string    `json:"id"`
-	GitURL          string    `json:"git_url"`
-	RepoDir         string    `json:"repo_dir"`
-	TargetBranch    string    `json:"target_branch"`
-	BaseBranch      string    `json:"base_branch"`
-	SubmittedAt     time.Time `json:"submitted_at"`
-	SubmittedBy     string    `json:"submitted_by"`
-	ResumeSessionID string    `json:"resume_session_id,omitempty"`
-	DefaultPrompt   bool      `json:"default_prompt"`
-	ExtraPrompt     string    `json:"extra_prompt,omitempty"`
-	Status          string    `json:"status"`
-	QueuePosition   int       `json:"queue_position,omitempty"`
-	StartedAt       time.Time `json:"started_at,omitempty"`
-	FinishedAt      time.Time `json:"finished_at,omitempty"`
-	SessionID       string    `json:"session_id,omitempty"`
-	Error           string    `json:"error,omitempty"`
+	ID              string          `json:"id"`
+	Projects        []reviewProject `json:"projects,omitempty"`
+	GitURL          string          `json:"git_url"`
+	RepoDir         string          `json:"repo_dir"`
+	TargetBranch    string          `json:"target_branch"`
+	BaseBranch      string          `json:"base_branch"`
+	SubmittedAt     time.Time       `json:"submitted_at"`
+	SubmittedBy     string          `json:"submitted_by"`
+	ResumeSessionID string          `json:"resume_session_id,omitempty"`
+	DefaultPrompt   bool            `json:"default_prompt"`
+	ExtraPrompt     string          `json:"extra_prompt,omitempty"`
+	Status          string          `json:"status"`
+	QueuePosition   int             `json:"queue_position,omitempty"`
+	StartedAt       time.Time       `json:"started_at,omitempty"`
+	FinishedAt      time.Time       `json:"finished_at,omitempty"`
+	SessionID       string          `json:"session_id,omitempty"`
+	Error           string          `json:"error,omitempty"`
+}
+
+// A worker keeps its checkouts reserved even if its task row is deleted.
+type activeReview struct {
+	cancel   context.CancelFunc
+	projects []reviewProject
 }
 
 type reviewQueue struct {
@@ -98,7 +105,7 @@ type reviewQueue struct {
 	repoRoot     string
 	limit        int
 	items        []ReviewSubmission
-	active       map[string]context.CancelFunc
+	active       map[string]activeReview
 	dispatchOnce sync.Once
 }
 
@@ -111,12 +118,20 @@ func newReviewQueue(root string, limit int) (*reviewQueue, error) {
 		return nil, err
 	}
 	repoRoot := filepath.Join(home, "repos")
-	q := &reviewQueue{path: filepath.Join(filepath.Dir(root), "review-submissions.json"), repoRoot: repoRoot, limit: limit, active: make(map[string]context.CancelFunc)}
+	q := &reviewQueue{path: filepath.Join(filepath.Dir(root), "review-submissions.json"), repoRoot: repoRoot, limit: limit, active: make(map[string]activeReview)}
 	if data, err := os.ReadFile(q.path); err == nil {
 		if err := json.Unmarshal(data, &q.items); err != nil {
 			return nil, fmt.Errorf("load review submissions: %w", err)
 		}
 		for i := range q.items {
+			// Older viewers persisted the parent directory until the clone ran.
+			if q.items[i].Status == "queued" {
+				if err := q.resolveProjectDirs(&q.items[i]); err != nil {
+					q.items[i].Status = "failed"
+					q.items[i].Error = safeTaskError(err)
+					q.items[i].FinishedAt = time.Now()
+				}
+			}
 			if q.items[i].Status == "running" || q.items[i].Status == "preparing" || q.items[i].Status == "fetching" {
 				finalizeOrphanedSessionForRepo(filepath.Join(q.repoRoot, "..", "sessions"), q.items[i].RepoDir, q.items[i].SessionID)
 				q.items[i].Status = "failed"
@@ -151,11 +166,12 @@ func validBranchName(branch string) bool {
 }
 
 func validateSubmission(in ReviewSubmission) error {
-	if strings.TrimSpace(in.GitURL) == "" {
-		return fmt.Errorf("Git 仓库地址不能为空") // allow-non-english: preserve enhanced Chinese user-facing text
-	}
-	if !validGitURL(in.GitURL) {
-		return fmt.Errorf("Git 仓库地址格式不正确，请使用 HTTP(S)、SSH 或 user@host:path 格式") // allow-non-english: preserve enhanced Chinese user-facing text
+	if len(in.Projects) > 0 {
+		if err := validateJointProjects(in); err != nil {
+			return err
+		}
+	} else if err := validateProjectURL(in.GitURL); err != nil {
+		return err
 	}
 	if !validBranchName(in.TargetBranch) {
 		return fmt.Errorf("审核分支 %q 格式不正确，请填写合法的 Git 分支名", in.TargetBranch) // allow-non-english: preserve enhanced Chinese user-facing text
@@ -163,7 +179,7 @@ func validateSubmission(in ReviewSubmission) error {
 	if !validBranchName(in.BaseBranch) {
 		return fmt.Errorf("对比分支 %q 格式不正确，请填写合法的 Git 分支名", in.BaseBranch) // allow-non-english: preserve enhanced Chinese user-facing text
 	}
-	if in.SubmittedBy == "" || len(in.SubmittedBy) > 120 || strings.ContainsAny(in.SubmittedBy, "\r\n") {
+	if (in.SubmittedBy == "" && len(in.Projects) == 0) || len(in.SubmittedBy) > 120 || strings.ContainsAny(in.SubmittedBy, "\r\n") {
 		return fmt.Errorf("提交人不能为空，且不能超过 120 个字符") // allow-non-english: preserve enhanced Chinese user-facing text
 	}
 	if in.ResumeSessionID != "" && !sessionIDRE.MatchString(in.ResumeSessionID) {
@@ -184,25 +200,14 @@ func (q *reviewQueue) submit(item ReviewSubmission) error {
 	if err := validateSubmission(item); err != nil {
 		return err
 	}
-	if item.RepoDir == "" {
-		pathPart := strings.TrimSuffix(strings.Split(item.GitURL, "?")[0], "/")
-		pathPart = strings.ReplaceAll(pathPart, "\\", "/")
-		name := strings.TrimSuffix(filepath.Base(pathPart), ".git")
-		if name == "." || name == "" || name == string(filepath.Separator) {
-			return fmt.Errorf("无法从 Git 仓库地址推断代码目录") // allow-non-english: preserve enhanced Chinese user-facing text
-		}
-		item.RepoDir = filepath.Join(q.repoRoot, name)
-	}
-	abs, err := filepath.Abs(item.RepoDir)
-	if err != nil {
-		return err
-	}
-	item.RepoDir = abs
 	id := make([]byte, 8)
 	if _, err := rand.Read(id); err != nil {
 		return err
 	}
 	item.ID = hex.EncodeToString(id)
+	if err := q.resolveProjectDirs(&item); err != nil {
+		return err
+	}
 	item.SubmittedAt = time.Now()
 	item.Status = "queued"
 	q.mu.Lock()
@@ -263,26 +268,21 @@ func (q *reviewQueue) dispatch() {
 	for range ticker.C {
 		q.mu.Lock()
 		for len(q.active) < q.limit {
-			idx := -1
-			activeRepos := make(map[string]bool)
-			for _, active := range q.items {
-				if active.Status == "running" || active.Status == "preparing" || active.Status == "fetching" {
-					activeRepos[filepath.Clean(active.RepoDir)] = true
-				}
-			}
-			for i := range q.items {
-				if q.items[i].Status == "queued" && !activeRepos[filepath.Clean(q.items[i].RepoDir)] {
-					idx = i
-					break
-				}
-			}
+			idx := q.nextQueuedLocked()
 			if idx < 0 {
 				break
+			}
+			if len(q.items[idx].Projects) > 0 {
+				// An interrupted viewer may have left a snapshot behind. Never reuse
+				// or delete a directory that this worker did not create.
+				if _, err := os.Lstat(q.items[idx].RepoDir); err == nil {
+					q.items[idx].RepoDir += "-" + q.items[idx].ID
+				}
 			}
 			q.items[idx].StartedAt = time.Now()
 			item := q.items[idx]
 			ctx, cancel := context.WithTimeout(context.Background(), configuredReviewTimeout())
-			q.active[item.ID] = cancel
+			q.active[item.ID] = activeReview{cancel: cancel, projects: item.projects()}
 			q.items[idx].Status = "preparing"
 			q.reindexLocked()
 			_ = q.persistLocked()
@@ -313,10 +313,9 @@ func (q *reviewQueue) update(id, status, sessionID, message string) {
 		q.items[i].Error = message
 		if status == "success" || status == "failed" || status == "cancelled" {
 			q.items[i].FinishedAt = time.Now()
-			if cancel := q.active[id]; cancel != nil {
+			if cancel := q.active[id].cancel; cancel != nil {
 				cancel()
 			}
-			delete(q.active, id)
 		}
 		break
 	}
@@ -338,7 +337,7 @@ func (q *reviewQueue) cancel(id string) bool {
 			_ = q.persistLocked()
 			return true
 		}
-		if cancel := q.active[id]; cancel != nil && (q.items[i].Status == "preparing" || q.items[i].Status == "fetching" || q.items[i].Status == "running") {
+		if cancel := q.active[id].cancel; cancel != nil && (q.items[i].Status == "preparing" || q.items[i].Status == "fetching" || q.items[i].Status == "running") {
 			cancel()
 			q.items[i].Status = "cancelled"
 			q.items[i].FinishedAt = time.Now()
@@ -379,9 +378,8 @@ func (q *reviewQueue) removeSession(repo, sessionID string) {
 		if (sessionID == "" || q.items[i].SessionID != sessionID) && itemRepo != repo {
 			continue
 		}
-		if cancel := q.active[q.items[i].ID]; cancel != nil {
+		if cancel := q.active[q.items[i].ID].cancel; cancel != nil {
 			cancel()
-			delete(q.active, q.items[i].ID)
 		}
 		q.items = append(q.items[:i], q.items[i+1:]...)
 		i--
@@ -397,9 +395,8 @@ func (q *reviewQueue) removeRepository(repo string) {
 		if filepath.Base(filepath.Clean(q.items[i].RepoDir)) != repo {
 			continue
 		}
-		if cancel := q.active[q.items[i].ID]; cancel != nil {
+		if cancel := q.active[q.items[i].ID].cancel; cancel != nil {
 			cancel()
-			delete(q.active, q.items[i].ID)
 		}
 		q.items = append(q.items[:i], q.items[i+1:]...)
 		i--
@@ -439,50 +436,30 @@ func (q *reviewQueue) run(ctx context.Context, item ReviewSubmission) {
 		}
 		q.update(item.ID, "failed", "", safeTaskError(err))
 	}
-	if err := os.MkdirAll(item.RepoDir, 0o755); err != nil {
-		fail(err)
-		return
-	}
-	if _, err := runTaskCommandOutput(ctx, "git", "-C", item.RepoDir, "rev-parse", "--git-dir"); err != nil {
-		name := strings.TrimSuffix(filepath.Base(strings.TrimSuffix(strings.Split(item.GitURL, "?")[0], "/")), ".git")
-		cloneDir := item.RepoDir
-		if filepath.Base(filepath.Clean(item.RepoDir)) != name {
-			cloneDir = filepath.Join(item.RepoDir, name)
-		}
-		if _, probeErr := runTaskCommandOutput(ctx, "git", "-C", cloneDir, "rev-parse", "--git-dir"); probeErr == nil {
-			item.RepoDir = cloneDir
-		} else if err := runTaskCommand(ctx, "git", "clone", "--", item.GitURL, cloneDir); err != nil {
+	from, to := remoteRef(item.BaseBranch), remoteRef(item.TargetBranch)
+	q.update(item.ID, "fetching", "", "")
+	if len(item.Projects) > 0 {
+		if err := prepareJointReview(ctx, item); err != nil {
 			fail(err)
 			return
 		}
-		item.RepoDir = cloneDir
-	}
-	if _, err := runTaskCommandOutput(ctx, "git", "-C", item.RepoDir, "rev-parse", "--git-dir"); err != nil {
-		fail(fmt.Errorf("repository directory is not a Git repository: %w", err))
-		return
-	}
-	remote, err := runTaskCommandOutput(ctx, "git", "-C", item.RepoDir, "remote", "get-url", "origin")
-	if err != nil {
-		fail(fmt.Errorf("无法读取代码目录的 Git 远程地址：%w", err)) // allow-non-english: preserve enhanced Chinese user-facing text
-		return
-	}
-	if !sameGitURL(string(remote), item.GitURL) {
-		if err := runTaskCommand(ctx, "git", "-C", item.RepoDir, "remote", "set-url", "origin", item.GitURL); err != nil {
-			fail(fmt.Errorf("无法更新 Git 远程地址，请确认代码目录权限：%w", err)) // allow-non-english: preserve enhanced Chinese user-facing text
+		defer os.RemoveAll(item.RepoDir)
+		item.ExtraPrompt = jointReviewBackground(item)
+	} else {
+		project := item.projects()[0]
+		if err := prepareProject(ctx, project, false); err != nil {
+			fail(err)
 			return
 		}
-	}
-	q.update(item.ID, "fetching", "", "")
-	if err := runTaskCommand(ctx, "git", "-C", item.RepoDir, "fetch", "origin"); err != nil {
-		fail(fmt.Errorf("git fetch origin failed: %w", err))
-		return
-	}
-	to := remoteRef(item.TargetBranch)
-	from := remoteRef(item.BaseBranch)
-	for _, ref := range []string{to, from} {
-		if _, err := runTaskCommandOutput(ctx, "git", "-C", item.RepoDir, "rev-parse", "--verify", "--end-of-options", ref+"^{commit}"); err != nil {
-			fail(fmt.Errorf("branch %q is unavailable after fetch: %w", ref, err))
+		if err := runTaskCommand(ctx, "git", "-C", item.RepoDir, "fetch", "origin"); err != nil {
+			fail(fmt.Errorf("git fetch origin failed: %w", err))
 			return
+		}
+		for _, ref := range []string{to, from} {
+			if _, err := runTaskCommandOutput(ctx, "git", "-C", item.RepoDir, "rev-parse", "--verify", "--end-of-options", ref+"^{commit}"); err != nil {
+				fail(fmt.Errorf("branch %q is unavailable after fetch: %w", ref, err))
+				return
+			}
 		}
 	}
 	q.update(item.ID, "running", "", "")
@@ -849,8 +826,7 @@ func safeTaskError(err error) string {
 
 func sameGitURL(a, b string) bool {
 	normalize := func(value string) string {
-		value = strings.TrimSpace(strings.TrimSuffix(value, ".git"))
-		return strings.TrimSuffix(value, "/")
+		return strings.TrimSuffix(strings.TrimSuffix(strings.TrimSpace(value), "/"), ".git")
 	}
 	return normalize(a) == normalize(b)
 }
@@ -859,7 +835,18 @@ func handleReviewSubmissions(w http.ResponseWriter, r *http.Request, q *reviewQu
 	setNoStore(w)
 	if r.Method == http.MethodGet {
 		if r.URL.Path == "/submit" || r.URL.Path == "/submissions" {
-			renderTemplate(w, "submit.html", map[string]any{"RepoRoot": q.repoRoot, "GitURL": r.URL.Query().Get("git_url"), "RepoDir": r.URL.Query().Get("repo_dir"), "TargetBranch": r.URL.Query().Get("target_branch"), "BaseBranch": r.URL.Query().Get("base_branch"), "SubmittedBy": r.URL.Query().Get("submitted_by"), "ResumeSessionID": r.URL.Query().Get("resume_session_id"), "ExtraPrompt": r.URL.Query().Get("extra_prompt"), "DefaultPrompt": r.URL.Query().Get("default_prompt") != "0"})
+			params := r.URL.Query()
+			selected := make(map[string]bool)
+			for _, key := range params["project"] {
+				selected[key] = true
+			}
+			renderTemplate(w, "submit.html", map[string]any{
+				"RepoRoot": q.repoRoot, "GitURL": params.Get("git_url"), "RepoDir": params.Get("repo_dir"),
+				"TargetBranch": params.Get("target_branch"), "BaseBranch": params.Get("base_branch"),
+				"SubmittedBy": params.Get("submitted_by"), "ResumeSessionID": params.Get("resume_session_id"),
+				"ExtraPrompt": params.Get("extra_prompt"), "DefaultPrompt": params.Get("default_prompt") != "0",
+				"Projects": q.projectChoices(r.Context()), "Selected": selected,
+			})
 			return
 		}
 		items := q.snapshot()
@@ -880,7 +867,11 @@ func handleReviewSubmissions(w http.ResponseWriter, r *http.Request, q *reviewQu
 		http.Error(w, "invalid form data", http.StatusBadRequest)
 		return
 	}
-	item := ReviewSubmission{GitURL: strings.TrimSpace(r.FormValue("git_url")), RepoDir: strings.TrimSpace(r.FormValue("repo_dir")), TargetBranch: strings.TrimSpace(r.FormValue("target_branch")), BaseBranch: strings.TrimSpace(r.FormValue("base_branch")), SubmittedBy: strings.TrimSpace(r.FormValue("submitted_by")), ResumeSessionID: strings.TrimSpace(r.FormValue("resume_session_id")), ExtraPrompt: r.FormValue("extra_prompt"), DefaultPrompt: r.FormValue("default_prompt") == "on"}
+	item, err := q.submissionFromForm(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	if err := q.submit(item); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return

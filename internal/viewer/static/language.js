@@ -9,6 +9,19 @@
     const select = document.querySelector(selector);
 
     const messages = {
+        '提交审核': 'Submit review', '返回任务': 'Back to tasks', '审核范围': 'Review scope', '对比分支': 'Base branch',
+        '填写一组分支，选择一个或多个项目。多个项目将合并到同一次评审中。': 'Enter a branch pair and select projects to review together in one session.',
+        '涉及项目': 'Projects', '搜索项目': 'Search projects', '搜索项目名称或 Git 地址': 'Search by project name or Git URL',
+        '请选择项目或填写 Git 仓库地址。': 'Select a project or enter a Git repository URL.',
+        '可选：补充本次审核的重点、业务背景或特殊要求': 'Optional review priorities, business context or special requirements',
+        '部分项目已不在列表中，请核对选择并补充缺失的仓库后再提交。': 'Some projects are no longer listed. Check your selection and add missing repositories before resubmitting.',
+        '没有匹配的项目，可在下方添加仓库。': 'No matching projects. Add a repository below.',
+        '添加 Git 仓库': 'Add Git repositories', 'Git 仓库地址（每行一个）': 'Git URLs (one per line)', '代码存放目录': 'Checkout directory',
+        '仅用于新填的仓库。多个仓库会分别使用项目子目录。': 'Applies to new URLs only. Multiple repositories use separate project subdirectories.',
+        '联合评审会核对前后端接口和服务间调用，在同一会话中按项目路径展示问题。所有项目都需要有这两个远程分支。': 'Joint review checks frontend and backend contracts and service calls. Findings show project paths in one session. Both remote branches must exist in every project.',
+        '联合评审': 'Joint review', '审核选项': 'Review options', '提交人': 'Submitted by', '联合评审可选': 'Optional for joint reviews', '恢复会话 ID': 'Resume session ID',
+        '可选': 'Optional', '扩展提示词': 'Additional instructions', '提交到审核队列': 'Queue review', '重新提交': 'Resubmit',
+        '使用远程分支的最新提交，不包含本地未推送的改动。不会切换已有项目的分支。': 'Reviews the latest remote commits. Local unpushed changes are excluded. Existing checkouts stay on their current branch.',
         '标记状态': 'Mark status', '按标记状态筛选': 'Filter by mark state', '未标记': 'Unmarked',
         '代码审核工作台': 'Code Review Workbench', '审核工作台': 'Review Workspace', '代码仓库': 'Repositories', '审核会话': 'Review Sessions', '审核会话详情': 'Review session details', '审核分析': 'Review analysis',
         '查看审核结果，或选择两个会话进行问题变化对比。': 'Review results or compare changes between two sessions.', '选择仓库查看审核会话、问题明细和历史对比。': 'Choose a repository to view sessions, findings and history.',
@@ -42,7 +55,7 @@
     window.ocrFormatCount = (count, noun = 'items') => language() === 'en' ? `${count} ${noun}` : `${count} 条`;
     window.ocrFormatPage = (current, total, count) => language() === 'en' ? `${count} items · Page ${current} of ${total}` : `${count} 条记录 · 第 ${current}/${total} 页`;
     if (!select) return;
-    const translatableNode = node => node.parentElement && !node.parentElement.closest(excluded);
+    const translatableNode = node => node.parentElement && !node.parentElement.closest(excluded + ', textarea');
     function render(locale) {
         document.documentElement.lang = locale;
         document.title = translate(sourceTitle, locale);
