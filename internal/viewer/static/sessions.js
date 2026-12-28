@@ -71,6 +71,12 @@
                     updateText(row, '[data-session-status]', data.label);
                 }
                 if (!data.active) {
+                    const chains = row.querySelector('[data-chain-status]');
+                    if (chains && data.chain_state) {
+                        chains.className = 'status-pill chain-' + data.chain_state;
+                        chains.textContent = data.chain_label + (data.unverified ? ' ' + data.unverified : '');
+                        chains.hidden = false;
+                    }
                     delete row.dataset.sessionActive;
                 }
             } catch (_) {

@@ -73,7 +73,7 @@ func NewRunner(deps Deps) *Runner {
 	graceTrace := ""
 	for _, def := range deps.MainToolDefs {
 		if def.Function.Name == model.ChainTool {
-			graceTrace = "- Submit outstanding trace_call_chain evidence before code_comment or task_done.\n"
+			graceTrace = "- Submit outstanding trace_call_chain evidence and use explain_chain_gap for unresolved flows already searched. Report findings even if some gaps remain.\n"
 		}
 	}
 	messages := make([]llmloop.MessageTemplate, 0, len(deps.Template.MemoryCompressionTask.Messages))
@@ -166,7 +166,7 @@ func (r *Runner) recordGraceRoundLimit(taskKey string, stop llmloop.MainLoopStop
 func graceRoundToolDefs(defs []llm.ToolDef) []llm.ToolDef {
 	out := make([]llm.ToolDef, 0, 2)
 	for _, d := range defs {
-		if d.Function.Name == "code_comment" || d.Function.Name == "task_done" || d.Function.Name == model.ChainTool {
+		if d.Function.Name == "code_comment" || d.Function.Name == "task_done" || d.Function.Name == model.ChainTool || d.Function.Name == model.ChainGapTool {
 			out = append(out, d)
 		}
 	}

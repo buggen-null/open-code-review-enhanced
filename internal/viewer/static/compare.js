@@ -4,9 +4,15 @@
 (() => {
     const sections = [...document.querySelectorAll('[data-compare-section]')];
     const filters = [...document.querySelectorAll('[data-compare-filter]')];
+    const exports = document.querySelectorAll('.compare-page-actions a[download]');
     const pageSize = 6;
     let filter = 'all';
     const render = () => {
+        exports.forEach(link => {
+            const url = new URL(link.href);
+            url.searchParams.set('lang', document.documentElement.lang);
+            link.href = url.href;
+        });
         filters.forEach(button => button.classList.toggle('is-active', button.dataset.compareFilter === filter));
         sections.forEach(section => {
             const visibleSection = filter === 'all' || section.dataset.compareSection === filter;
@@ -31,5 +37,6 @@
         });
     };
     filters.forEach(button => button.addEventListener('click', () => { filter = button.dataset.compareFilter; render(); }));
+    document.querySelector('[data-language-switch]')?.addEventListener('change', render);
     render();
 })();

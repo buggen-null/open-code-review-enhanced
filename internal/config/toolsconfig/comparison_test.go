@@ -13,6 +13,44 @@ import (
 	"github.com/alibaba/open-code-review/internal/llm"
 )
 
+func TestBilingualFindingDefinitions(t *testing.T) {
+	entries, err := LoadDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, err := Resolve(entries, []string{"task_done", "code_comment"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, _ := json.Marshal(base)
+	joint, err := WithBilingualFindings(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, _ := json.Marshal(base)
+	if !bytes.Equal(before, after) || !reflect.DeepEqual(joint[0], base[0]) {
+		t.Fatal("mutated other tool definitions")
+	}
+	fn := joint[1].Function
+	raw, _ := json.Marshal(fn)
+	if !bytes.Equal(raw, fn.RawDefinition) {
+		t.Fatal("stale reference schema")
+	}
+	item := fn.Parameters["properties"].(map[string]any)["comments"].(map[string]any)["items"].(map[string]any)
+	required, _ := json.Marshal(item["required"])
+	for _, key := range []string{"content", "content_en", "pending_confirmation", "pending_confirmation_en", "existing_code"} {
+		if item["properties"].(map[string]any)[key] == nil || !bytes.Contains(required, []byte(`"`+key+`"`)) {
+			t.Fatal(key)
+		}
+	}
+	for _, bad := range []string{"{", "{}"} {
+		base[1].Function.RawDefinition = json.RawMessage(bad)
+		if _, err = WithBilingualFindings(base); err == nil {
+			t.Fatal("accepted invalid schema")
+		}
+	}
+}
+
 func TestComparisonToolDefinitions(test *testing.T) {
 	entries, err := LoadDefault()
 	if err != nil {

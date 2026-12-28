@@ -12,6 +12,41 @@ import (
 	"github.com/alibaba/open-code-review/internal/llm"
 )
 
+// WithBilingualFindings derives the joint-review schema without changing shared tools.
+func WithBilingualFindings(definitions []llm.ToolDef) ([]llm.ToolDef, error) {
+	result := append([]llm.ToolDef(nil), definitions...)
+	for i, def := range result {
+		if def.Function.Name != "code_comment" {
+			continue
+		}
+		var fn llm.FunctionDef
+		if err := json.Unmarshal(def.Function.RawDefinition, &fn); err != nil {
+			return nil, fmt.Errorf("decode code_comment: %w", err)
+		}
+		params, _ := fn.Parameters["properties"].(map[string]any)
+		comments, _ := params["comments"].(map[string]any)
+		item, _ := comments["items"].(map[string]any)
+		props, _ := item["properties"].(map[string]any)
+		required, _ := item["required"].([]any)
+		if props["content"] == nil || props["pending_confirmation"] == nil || required == nil {
+			return nil, fmt.Errorf("unexpected code_comment schema")
+		}
+		comments["description"] = "One item per finding, with Simplified Chinese and English versions of the same finding."
+		props["content"] = map[string]any{"type": "string", "minLength": 1, "description": "Full finding in Simplified Chinese. Use Chinese for both headings and prose, including examples, impact, fix and verification."}
+		props["content_en"] = map[string]any{"type": "string", "minLength": 1, "description": "Full English translation of content, including all headings, with identical identifiers, paths, code and evidence."}
+		props["pending_confirmation"] = map[string]any{"type": "string", "description": "In Simplified Chinese, state the business rule to confirm and its consequences. Leave empty if none."}
+		props["pending_confirmation_en"] = map[string]any{"type": "string", "description": "English translation of pending_confirmation. Leave both empty if none."}
+		item["required"] = append(required, "content_en", "pending_confirmation_en")
+		raw, err := json.Marshal(fn)
+		if err != nil {
+			return nil, err
+		}
+		fn.RawDefinition = raw
+		result[i].Function = fn
+	}
+	return result, nil
+}
+
 func WithComparisonSides(definitions []llm.ToolDef) ([]llm.ToolDef, error) {
 	return withCodeAccessSides(definitions, "comparison")
 }

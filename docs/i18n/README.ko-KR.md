@@ -1,4 +1,4 @@
-> 공유 설정을 저장할 때 발생하던 forbidden 오류를 수정했습니다. 서버의 모델과 Git 인증을 그대로 사용하고 기존 저장소와 코드 경로를 표시합니다. [`2.1.7-upstream.1.14.14`](../release-notes-2.1.7-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> 여러 저장소를 함께 검토할 때 지적 사항과 호출 경로를 중국어 또는 영어로 볼 수 있습니다. 호출 경로는 기본적으로 접혀 있으며 미검증 경로는 파일 검토 상태와 별도로 표시됩니다. [`2.1.8-upstream.1.14.14`](../release-notes-2.1.8-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 >
 > `upstream` 버전에서는 각 저장소에 푸시한 `feature/order`와 `main`을 `/submit`에 한 번만 입력하세요. 프로젝트를 하나 선택하면 기존 방식으로 리뷰하고, 여러 개를 선택하면 한 세션에서 함께 리뷰합니다.
 

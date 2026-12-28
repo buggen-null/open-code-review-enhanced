@@ -10,6 +10,13 @@ const (
 	exportLanguageEnglish = "en"
 )
 
+func findingText(original, english, language string) string {
+	if (language == exportLanguageEnglish && strings.TrimSpace(english) != "") || original == "" {
+		return english
+	}
+	return original
+}
+
 // normalizeExportLanguage accepts the browser's locale values and reduces them
 // to the two document languages supported by the viewer.
 func normalizeExportLanguage(value string) string {

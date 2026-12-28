@@ -1,4 +1,4 @@
-> Correction de l’erreur forbidden lors de l’enregistrement des paramètres partagés. L’interface reprend le modèle et l’authentification Git du serveur et affiche les dépôts existants et leurs répertoires. [`2.1.7-upstream.1.14.14`](../release-notes-2.1.7-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> Les constats et les chaînes d’appels des revues multi-dépôts s’affichent en chinois ou en anglais. Les chaînes sont repliées par défaut et leur validation est suivie séparément de la revue des fichiers. [`2.1.8-upstream.1.14.14`](../release-notes-2.1.8-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 >
 > Poussez les branches `feature/order` et `main` dans chaque dépôt. Sur `/submit`, saisissez les deux branches une seule fois et sélectionnez les projets. Un seul projet conserve le mode habituel. Plusieurs projets partagent une session.
 

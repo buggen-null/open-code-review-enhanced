@@ -53,7 +53,14 @@
         '使用服务器环境变量 OCR_VIEWER_ADMIN_TOKEN 中的口令。': 'Use the token from OCR_VIEWER_ADMIN_TOKEN on the server.',
         '密钥和密码保存到服务器的私有配置文件，页面不会回显。更换地址或账号时需重新填写对应凭据。请通过 HTTPS 或本机连接操作。': 'Secrets are stored in a private server file and never displayed. Enter new credentials when changing the endpoint or account. Use HTTPS or localhost.',
         '留空使用公共代码目录。多个仓库会分别使用项目子目录。': 'Leave blank for the shared root. Each repository uses its own subdirectory.',
-        '联合评审将核对调用链和源码证据。缺少证据时会标记审核不完整。所有项目都需要有这两个远程分支。': 'Joint reviews check call chains against source evidence. Missing evidence means an incomplete review. Both remote branches must exist in all repositories.',
+        '联合评审分别显示文件审核和链路核查状态。所有项目都需要有这两个远程分支。': 'Joint reviews show file review and call chain status separately. Both remote branches must exist in all repositories.',
+        '文件审核': 'File review', '链路待验证': 'Flows pending verification', '链路已核查': 'Flows checked', '链路核查不完整': 'Incomplete trace coverage',
+        '个文件已完成复查': 'files re-reviewed', '两次审核方式不同（': 'Review modes differ (', '），对比结果可能覆盖了不同的文件范围。': '). File coverage may differ.',
+        '审核后会话没有覆盖记录，疑似已修复的问题需要人工确认。': 'The later session has no coverage record. Confirm apparent fixes manually.',
+        '审核后会话未完整结束，请确认覆盖范围后再接受修复结果。': 'The later session is incomplete. Check coverage before accepting fixes.',
+        '审核前会话时间晚于审核后会话，请检查选择是否正确。': 'The earlier session has a later timestamp. Check your selection.',
+        '已记录的问题仍可查看。待验证链路的跨项目行为尚未确认，请按补查建议核实。': 'Recorded findings remain available. Cross-project behavior is uncertain for unverified flows. Follow the suggested checks.',
+        '审核后的会话仍有待验证链路，请结合调用链报告确认跨项目修复。': 'Some flows remain unverified in the later session. Check the call chain report before accepting cross-project fixes.',
         '审核不完整': 'Incomplete', '任务说明': 'Task details', '业务调用链': 'Business call chains', '已记录链路': 'Recorded flows',
         '未验证': 'Unverified', '已核查': 'Verified', '发现问题': 'Issue found', '项目内': 'Local only', '修改前': 'Before change',
         '调用标识': 'Contract identifier', '缺少证据的项目': 'Projects missing evidence', '缺少证据的文件': 'Files missing evidence', '排除文件': 'Excluded files',
@@ -61,6 +68,12 @@
         '接口契约': 'Contracts', '字段传递': 'Data flow', '状态流转': 'State transitions', '数据读写': 'Persistence', '事务与异常': 'Transactions and failures', '重试与幂等': 'Retries and idempotency', '消息与消费': 'Events', '兼容性': 'Compatibility',
         '基于选中仓库的静态代码核查，未执行真实接口联调。排除文件不计入覆盖范围。': 'Static analysis of selected repositories. No live integration tests ran. Excluded files are outside the coverage count.',
         '查看调用链报告': 'View call chain report', '未验证链路': 'Unverified flows', '审核失败文件': 'Failed files', '跳过文件': 'Skipped files',
+        '源码证据不足': 'Missing source evidence', '缺少外部实现': 'External implementation missing', '需运行验证': 'Runtime verification needed',
+        '未分类': 'Unclassified', '补查关键词': 'Follow-up search', '下一步': 'Next step',
+        '待确认：': 'Pending confirmation:', '代码段最后修改人：': 'Last modified by:', '需确认事项：': 'Pending confirmation:',
+        '部分问题仅保存了单语内容。浏览器本地翻译不可用时显示原文，重新提交审核可生成双语报告。': 'Some findings were saved in one language. If on-device translation is unavailable, the original text is shown. Resubmit the review for a bilingual report.',
+        '部分链路仅保存了单语内容。浏览器本地翻译不可用时显示原文，重新提交审核可生成双语报告。': 'Some flows were saved in one language. If on-device translation is unavailable, the original text is shown. Resubmit the review for a bilingual report.',
+        '个项目': 'projects',
         '文件审核未完成': 'File review incomplete', '调用链记录格式异常': 'Invalid call chain record',
         '无法读取调用链报告，请检查会话记录。': 'Call chain report unavailable. Check the session log.',
         '缺少审核结果清单，请检查会话是否正常结束。': 'Review manifest missing. Check how the session ended.',
@@ -102,15 +115,18 @@
     const sourceText = new WeakMap();
     const sourceAttributes = new WeakMap();
     const sourceTitle = document.title;
-    const excluded = 'pre, code, .response-text, .finding-content, .comment-content, [data-i18n-skip]';
-    const language = () => localStorage.getItem('ocr-viewer-language') || 'zh-CN';
+    const excluded = 'script, style, pre, code, .response-text, .finding-content, .comment-content, [data-i18n-skip]';
+    const language = () => select?.hidden ? document.documentElement.lang : localStorage.getItem('ocr-viewer-language') || 'zh-CN';
     const translate = (value, locale = language()) => {
-        if (locale !== 'en' || !value) return value;
-        return sortedKeys.reduce((text, key) => text.split(key).join(messages[key]), value);
+        if (locale !== 'en' || !value || !value.trim()) return value;
+        if (Object.prototype.hasOwnProperty.call(messages, value)) return messages[value];
+        const normalized = value.replace(/^（(\d+) 条）$/, '($1)').replace(/^(\d+) 条$/, '$1')
+            .replace(/^第 (\d+) 行(?: - (\d+) 行)?$/, (_, from, to) => to ? `Lines ${from}–${to}` : `Line ${from}`);
+        return sortedKeys.reduce((text, key) => text.split(key).join(messages[key]), normalized);
     };
     window.ocrT = translate;
     window.ocrFormatCount = (count, noun = 'items') => language() === 'en' ? `${count} ${noun}` : `${count} 条`;
-    window.ocrFormatPage = (current, total, count) => language() === 'en' ? `${count} items · Page ${current} of ${total}` : `${count} 条记录 · 第 ${current}/${total} 页`;
+    window.ocrFormatPage = (current, total, count) => language() === 'en' ? `${count} ${count === 1 ? 'item' : 'items'} · Page ${current} of ${total}` : `${count} 条记录 · 第 ${current}/${total} 页`;
     if (!select) return;
     const translatableNode = node => node.parentElement && !node.parentElement.closest(excluded + ', textarea');
     function render(locale) {
@@ -123,7 +139,7 @@
             if (!sourceText.has(node)) sourceText.set(node, node.nodeValue);
             node.nodeValue = translate(sourceText.get(node), locale);
         }
-        document.querySelectorAll('*').forEach(element => {
+        document.querySelectorAll('[title], [placeholder], [aria-label]').forEach(element => {
             if (element.closest(excluded)) return;
             const attrs = ['title', 'placeholder', 'aria-label'];
             if (!sourceAttributes.has(element)) sourceAttributes.set(element, new Map());
@@ -136,15 +152,11 @@
         });
         select.value = locale;
         select.setAttribute('aria-label', locale === 'en' ? 'Select language' : '选择语言');
-        localStorage.setItem('ocr-viewer-language', locale);
+        if (!select.hidden) localStorage.setItem('ocr-viewer-language', locale);
     }
     select.addEventListener('change', () => render(select.value));
-    document.addEventListener('submit', event => {
-        const form = event.target.closest && event.target.closest('form.export-form');
-        if (!form) return;
-        const url = new URL(form.action, window.location.href);
-        url.searchParams.set('lang', localStorage.getItem('ocr-viewer-language') || 'zh-CN');
-        form.action = url.toString();
+    document.addEventListener('formdata', event => {
+        if (event.target.matches('form.export-form')) event.formData.set('lang', document.documentElement.lang);
     });
     render(language());
     let queued = false;

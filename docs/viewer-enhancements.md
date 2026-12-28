@@ -39,6 +39,8 @@ Each repository needs both remote branches, a distinct project name and its own 
 
 The viewer combines each project's merge base and review tip into two snapshots in a temporary Git repository. The reviewer can read across projects to check API and event contracts, even when a large change is split into several review groups. The viewer keeps one session and removes the temporary repository after the run. Session resume remains available for single-project reviews only.
 
+The repository list distinguishes joint runs by project count and a short ID, with project names underneath. Hover over the title for the original encoded path. Search accepts project names, IDs and encoded paths. Existing links still work.
+
 ### Last modified by
 
 Joint reviews run `git blame` in each original repository at the frozen review commit. Removed lines use the project's merge base. Findings spanning multiple commits show each contiguous range with its Git author and email. This helps route findings and does not establish who introduced a defect.
@@ -47,13 +49,27 @@ Missing revisions or incomplete history yield an unavailable result. Resubmit ol
 
 ### Business call chains
 
+The report and each flow start collapsed, including issues and unverified flows. Select the summary to see the list, then select a flow to inspect its evidence. The status and counts remain visible when collapsed.
+
+New joint reviews request both Chinese and English for names, conclusions, actions, checks and follow-up steps. The viewer and standalone HTML use the selected language. Paths, code excerpts, contract identifiers and search terms keep their original text. For older single-language fields, the viewer uses an installed browser translation pack when available, otherwise it shows the original. Resubmit to generate both languages.
+
 The task list shows the model recorded in the session. Queued tasks show the server model available at submission. Historical tasks keep their original label when the session has no model information.
 
 Deleted files count separately under their original paths. To resolve an unverified flow, a validated cross-project trace must retain the same flow name, covered files and original source locations. Task details identify remaining gaps. Select **View call chain report** to inspect the evidence in the session.
 
+Even when every changed file has a citation, each unverified flow needs follow-up. To finish a group with an unresolved flow, the reviewer must search the target snapshot across all selected projects for a cited identifier, inspect the result and record the remaining gap and next step. Repeated traces with the same name, status, covered files, ordered locations and contract identifiers count once.
+
+- **Missing source evidence** — supply the entry point, route mapping or business context.
+- **External implementation missing** — include the relevant service repository when resubmitting.
+- **Runtime verification needed** — check deployment settings, gateway routing or actual message delivery.
+
+These flows remain unverified. Old or interrupted reviews without a follow-up show **Unclassified**. Upgrading leaves the original sessions in place. Choose **Resubmit** to run the new checks.
+
 Selecting multiple projects automatically enables evidence checks, even with custom prompts. Single-project reviews keep their existing workflow. Before submitting findings or finishing a file group, the reviewer must record the affected flows and cite changes in every selected file that has a nonblank changed line. Files with only renames, permission changes or blank line edits remain uncovered in the report without blocking findings on other files. The viewer checks source paths, line numbers and quotes against the target or previous snapshot. Verified cross-project steps need a shared contract identifier in adjacent quotes.
 
-Each flow covers contracts, field propagation, state, persistence, failures, idempotency, events and compatibility. Open **Business call chains** in the session to inspect the evidence and gaps. Missing projects (including unchanged ones), missing file evidence, unverified flows, absent cross-project evidence or unfinished reviews result in an incomplete review. Recorded findings remain available. Add missing projects or context and resubmit from the task list.
+Each flow covers contracts, field propagation, state, persistence, failures, idempotency, events and compatibility. Open **Business call chains** in the session to inspect the evidence and gaps. File review and flow verification have separate statuses. When file review finishes with source coverage for every selected file and project and a cross-project trace, the task shows **Completed** even if some flows still need verification. **Flows pending verification** shows how many. Findings remain available. Check the outstanding flows before relying on cross-service behavior. Missing projects, missing file evidence, no cross-project trace, invalid records and unfinished reviews still prevent completion. Upgrading rechecks recognized historical notices without rerunning the review or clearing failures, timeouts or cancellations.
+
+Joint findings include Simplified Chinese and English versions of the same report, including impact, suggested fixes, verification and pending questions. Switching languages preserves IDs and marks. Older findings use installed on-device translation when available and otherwise retain the original prose.
 
 Success indicates evidence coverage. Defects can still be present. Excluded files are outside the coverage count. Static checks cannot establish every runtime path or replace integration tests.
 

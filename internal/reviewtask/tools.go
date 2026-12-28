@@ -14,6 +14,7 @@ import (
 	"github.com/alibaba/open-code-review/internal/session"
 	"github.com/alibaba/open-code-review/internal/telemetry"
 	"github.com/alibaba/open-code-review/internal/tool"
+	"strings"
 	"time"
 )
 
@@ -31,16 +32,11 @@ func (r *Runner) executeToolCall(ctx context.Context, taskKey string, call llm.T
 		r.RecordToolCall(model.ChainTool)
 		return gate.record(ctx, call.Function.Arguments, rec)
 	}
-	t := tool.OfName(call.Function.Name)
-
-	if gate != nil && t == tool.CodeComment && len(gate.pending) > 0 {
-		args, _ := parseToolArgs(call.Function.Arguments)
-		comments, _, _ := tool.ParseCommentsWithPath(args, taskKey)
-		for _, cm := range comments {
-			gate.rejected[rejectedFinding{cm.Path, cm.ExistingCode, cm.Content}] = true
-		}
-		return tool.Of("Error: use trace_call_chain first, then resubmit each finding unchanged. Missing files: " + gate.remaining())
+	if gate != nil && call.Function.Name == model.ChainGapTool {
+		r.RecordToolCall(model.ChainGapTool)
+		return gate.explainGap(call.Function.Arguments, rec)
 	}
+	t := tool.OfName(call.Function.Name)
 
 	if t == tool.TaskDone {
 		args, err := parseToolArgs(call.Function.Arguments)
@@ -48,11 +44,16 @@ func (r *Runner) executeToolCall(ctx context.Context, taskKey string, call llm.T
 			return tool.Of(fmt.Sprintf("Error parsing tool arguments for %s: %v", t.Name(), err))
 		}
 		rawState, hasState := args["state"]
+		if gate != nil && rawState != "FAILED" {
+			if problem := gate.checkCompletion(rec); problem != "" {
+				return tool.Of("Error: " + problem)
+			}
+		}
 		if gate != nil && len(gate.pending) > 0 && rawState != "FAILED" {
 			return tool.Of("Error: trace_call_chain must cover these changed files before task_done: " + gate.remaining())
 		}
 		if gate != nil && len(gate.rejected) != 0 && rawState != "FAILED" {
-			return tool.Of(fmt.Sprintf("Error: resubmit %d rejected finding(s) unchanged with code_comment before task_done.", len(gate.rejected)))
+			return tool.Of(fmt.Sprintf("Error: resubmit %d rejected finding(s) in both languages with code_comment before task_done.", len(gate.rejected)))
 		}
 		if !hasState {
 			return tool.Complete()
@@ -93,10 +94,14 @@ func (r *Runner) executeToolCall(ctx context.Context, taskKey string, call llm.T
 	startTime := time.Now()
 
 	if t == tool.CodeComment {
+		comments, repair, errMsg := tool.ParseCommentsWithPath(args, taskKey)
+		if gate != nil && errMsg == "" {
+			if problem := gate.checkFindings(comments); problem != "" {
+				return tool.Of(problem)
+			}
+		}
 		telemetry.PrintToolCallStarted(t.Name(), args)
 		_, toolSpan := telemetry.StartToolSpan(ctx, t.Name())
-
-		comments, repair, errMsg := tool.ParseCommentsWithPath(args, taskKey)
 		if repair != nil {
 			// The model sees a plain success, so this warning is the only record
 			// that its `comments` violated the array schema — without it the
@@ -119,11 +124,6 @@ func (r *Runner) executeToolCall(ctx context.Context, taskKey string, call llm.T
 			return r.toolFailureResult(taskKey, toolName, errMsg)
 		}
 
-		if gate != nil {
-			for _, cm := range comments {
-				delete(gate.rejected, rejectedFinding{cm.Path, cm.ExistingCode, cm.Content})
-			}
-		}
 		// Batched comments share the turn's thinking.
 		if thinking != "" {
 			for i := range comments {
@@ -193,6 +193,12 @@ func (r *Runner) executeToolCall(ctx context.Context, taskKey string, call llm.T
 					cm.CodeAttribution = r.deps.AttributeComment(rctx, *cm, d)
 				}
 				cm.Content = model.RemoveFindingHeading(model.RemoveAttributionLine(cm.Content))
+				if gate != nil {
+					cm.ContentEN = model.RemoveFindingHeading(model.RemoveAttributionLine(cm.ContentEN))
+					cm.PendingConfirmationEN = strings.TrimSpace(cm.PendingConfirmationEN)
+				} else {
+					cm.ContentEN, cm.PendingConfirmationEN = "", ""
+				}
 				r.deps.CommentCollector.Add(*cm)
 			}
 		}
@@ -253,6 +259,9 @@ func (r *Runner) executeToolCall(ctx context.Context, taskKey string, call llm.T
 		return r.toolFailureResult(taskKey, toolName, fmt.Sprintf("Error executing tool %s: %v", toolName, err))
 	}
 	telemetry.PrintToolCallFinished(toolName, dur)
+	if gate != nil && t == tool.CodeSearch {
+		gate.noteSearch(args, result, rec)
+	}
 	if rec != nil {
 		rec.AddToolResult(toolName, call.Function.Arguments, result)
 	}

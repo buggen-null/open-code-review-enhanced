@@ -254,7 +254,15 @@ nav.breadcrumb {
 .settings-page .project-choice { cursor: auto; }
 .profile-tag { margin-left: var(--space-2); font-size: .8rem; border-radius: var(--radius-sm); padding: .15rem .45rem; background: var(--badge-model-bg); color: var(--badge-model-fg); }
 .settings-page .rotate-token { display: block; margin-top: var(--space-4); }
-.chain-report { overflow-wrap: anywhere; }
+.chain-report { overflow-wrap: anywhere; scroll-margin-top: 4.25rem; }
+.chain-heading, .chain-title { display: flex; align-items: center; gap: var(--space-2); }
+.chain-heading { flex-wrap: wrap; column-gap: var(--space-4); list-style: none; padding-block: var(--space-3); }
+.chain-heading::-webkit-details-marker { display: none; }
+.chain-title { font-size: 1.05rem; font-weight: 600; color: var(--text-strong); }
+.chain-heading:hover .chain-title { color: var(--link); }
+.chain-report[open] > .chain-heading .chevron-sm svg { transform: rotate(90deg); }
+html[lang="en"] [data-i18n-skip][lang="zh-CN"],
+html:not([lang="en"]) [data-i18n-skip][lang="en"] { display: none; }
 .chain-report .chain-flow { padding: var(--space-3) 0; border-top: 1px solid var(--border); }
 .chain-report summary { cursor: pointer; }
 .chain-report ol { padding-inline-start: 1.5rem; }
@@ -263,7 +271,10 @@ nav.breadcrumb {
 .chain-report dl { display: grid; grid-template-columns: minmax(6rem, auto) 1fr; gap: var(--space-2); }
 .chain-report dt { font-weight: 600; }
 .chain-report dd { margin: 0; }
-.status-pill.status-incomplete, .status-pill.chain-unverified { color: #8b5b00; background: #fff2c5; }
+.status-pill.status-incomplete, .status-pill.chain-unverified, .status-pill.chain-pending, .status-pill.chain-incomplete { color: #8b5b00; background: #fff2c5; }
+.status-pill.chain-complete { color: #087443; background: #e8f8ef; }
+.status-pill[data-chain-status]:not([hidden]) { display: flex; width: fit-content; margin-top: .35rem; white-space: normal; }
+.status-pill[data-chain-status][hidden] { display: none; }
 .status-pill.chain-issue { color: #a62216; background: #ffe6e3; }
 .status-pill.chain-verified { color: #087443; background: #e8f8ef; }
 .status-pill.chain-local { color: var(--text); background: var(--input-bg); }
@@ -2029,6 +2040,20 @@ nav.breadcrumb a:focus-visible {
 
 .repos-page .col-repository {
     min-width: 16rem;
+}
+
+.repos-page .joint-repository {
+    display: block;
+    font-weight: 600;
+}
+
+.repos-page .joint-repository small {
+    display: block;
+    margin-top: .2rem;
+    color: var(--text-secondary);
+    font-size: .875rem;
+    font-weight: 400;
+    overflow-wrap: anywhere;
 }
 
 .repos-page .col-sessions,

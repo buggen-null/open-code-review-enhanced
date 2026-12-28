@@ -16,7 +16,8 @@
     const matches = (row) => {
         if (!query) return true;
         const cell = row.querySelector("[data-repository-name]");
-        return cell ? cell.textContent.trim().toLowerCase().includes(query) : false;
+        return !!cell && (cell.textContent.toLowerCase().includes(query) ||
+            (cell.dataset.repositoryName || "").toLowerCase().includes(query));
     };
 
     const pagerApi = ocrPager({ table, pager, numbers, filter: matches });

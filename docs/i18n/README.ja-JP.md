@@ -1,4 +1,4 @@
-> 共有設定の保存時に発生する forbidden エラーを修正しました。サーバーのモデルと Git 認証を引き継ぎ、既存のリポジトリと保存先を表示します。 [`2.1.7-upstream.1.14.14`](../release-notes-2.1.7-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> 複数リポジトリのレビューで、指摘事項と呼び出し経路を中国語または英語で表示できます。呼び出し経路は初期状態で折りたたまれ、未検証の経路とファイルのレビュー状況を別々に確認できます。 [`2.1.8-upstream.1.14.14`](../release-notes-2.1.8-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 >
 > `upstream` 版の `/submit` では、各リポジトリにプッシュ済みの `feature/order` と `main` を一度指定します。1 件だけ選ぶと通常のレビュー、複数選ぶと 1 つのセッションでの合同レビューになります。
 

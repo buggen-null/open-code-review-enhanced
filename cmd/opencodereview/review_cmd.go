@@ -186,7 +186,12 @@ func executeReviewContext(ctx context.Context, opts reviewOptions) (retErr error
 	}
 	opts.liveWorkspaceParent = resumeState != nil && resumeState.Manifest != nil && !resumeState.Manifest.Input.WorkspaceSnapshot
 
-	mainToolDefs, err := loadToolDefs(cc.Template.MainTask.Tools)
+	joint := os.Getenv("OCR_VIEWER_JOINT_REVIEW") != "" && opts.from != "" && opts.to != ""
+	mainTools := cc.Template.MainTask.Tools
+	if joint {
+		mainTools = append(append([]string(nil), mainTools...), tool.CodeSearch.Name())
+	}
+	mainToolDefs, err := loadToolDefs(mainTools)
 	if err != nil {
 		return fmt.Errorf("MAIN_TASK.tools: %w", err)
 	}
@@ -261,9 +266,13 @@ func executeReviewContext(ctx context.Context, opts reviewOptions) (retErr error
 	mainToolDefs = append(mainToolDefs, mcpToolDefs...)
 
 	var chainReader *tool.FileReader
-	if os.Getenv("OCR_VIEWER_JOINT_REVIEW") != "" && opts.from != "" && opts.to != "" {
+	if joint {
 		chainReader = codeTools.reader
-		mainToolDefs = append(mainToolDefs, reviewtask.ChainDefinition())
+		mainToolDefs, err = toolsconfig.WithBilingualFindings(mainToolDefs)
+		if err != nil {
+			return err
+		}
+		mainToolDefs = append(mainToolDefs, reviewtask.ChainDefinition(), reviewtask.ChainGapDefinition())
 	}
 	ag := agent.New(agent.Args{
 		ChainReader:           chainReader,

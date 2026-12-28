@@ -1,4 +1,4 @@
-> 修复保存公共设置时的 forbidden 错误。网页沿用服务器模型和 Git 认证，并显示已有仓库及代码目录。 [`2.1.7-upstream.1.14.14`](../release-notes-2.1.7-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> 联合评审的问题和业务调用链可按页面语言显示中文或英文。调用链默认收起，待验证链路与文件审核进度分开显示。 [`2.1.8-upstream.1.14.14`](../release-notes-2.1.8-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 
 # Open Code Review Enhanced · 中文增强版
 

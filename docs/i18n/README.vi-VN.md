@@ -1,4 +1,4 @@
-> Đã sửa lỗi forbidden khi lưu cài đặt chung. Giao diện web dùng lại mô hình và xác thực Git của máy chủ, đồng thời hiển thị các kho mã và thư mục hiện có. [`2.1.7-upstream.1.14.14`](../release-notes-2.1.7-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> Khi đánh giá nhiều kho mã cùng lúc, bạn có thể xem các vấn đề và chuỗi lời gọi bằng tiếng Trung hoặc tiếng Anh. Các chuỗi mặc định được thu gọn. Chuỗi chờ xác minh được hiển thị riêng với tiến độ đánh giá tệp. [`2.1.8-upstream.1.14.14`](../release-notes-2.1.8-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 >
 > Đẩy hai nhánh `feature/order` và `main` lên từng kho mã. Tại `/submit`, nhập tên hai nhánh một lần rồi chọn dự án. Một dự án vẫn dùng quy trình cũ. Nhiều dự án được đánh giá chung trong một phiên.
 

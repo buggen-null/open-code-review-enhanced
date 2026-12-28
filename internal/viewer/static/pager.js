@@ -107,6 +107,7 @@
         }
 
         if (sizeControl) sizeControl.addEventListener("change", () => { pageSize = Number(sizeControl.value); render(1); });
+        document.querySelector('[data-language-switch]')?.addEventListener('change', () => render());
         render();
 
         return { refresh: () => render(1), reset: () => render(1) };

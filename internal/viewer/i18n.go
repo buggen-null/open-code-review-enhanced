@@ -6,6 +6,7 @@ package viewer
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/alibaba/open-code-review/internal/session"
@@ -28,8 +29,35 @@ var (
 )
 
 const incompleteLabel = "审核不完整"
+const pendingChainsWarning = " 审核后的会话仍有待验证链路，请结合调用链报告确认跨项目修复。"
+
+func (s chainStatus) Label() string {
+	switch s.State {
+	case "pending":
+		return "链路待验证"
+	case "complete":
+		return "链路已核查"
+	default:
+		return "链路核查不完整"
+	}
+}
+
+func jointProjectLabel(count int) string {
+	return fmt.Sprintf("联合评审 · %d 个项目", count)
+}
+
 const chainNotice = "调用链证据或文件覆盖不完整，请查看会话中的业务调用链报告。"
 const chainUnavailable = "无法读取调用链报告，请检查会话记录。"
+
+func legacyChainNotice(message string) bool {
+	if message == chainNotice {
+		return true
+	}
+	count, ok := strings.CutPrefix(message, "未验证链路 ")
+	count = strings.TrimSuffix(count, " · 缺少跨项目调用证据，无法确认上下游是否一致。")
+	n, err := strconv.Atoi(count)
+	return ok && err == nil && n > 0
+}
 
 func (r *chainReport) gapNotice(m *session.RunManifest) string {
 	if m == nil {
@@ -50,6 +78,11 @@ func (r *chainReport) gapNotice(m *session.RunManifest) string {
 	} else {
 		if r.Unverified > 0 {
 			gaps = append(gaps, fmt.Sprintf("未验证链路 %d", r.Unverified))
+			for _, kind := range []string{"source", "external", "runtime", "unclassified"} {
+				if count := r.GapCounts[kind]; count > 0 {
+					gaps = append(gaps, fmt.Sprintf("%s %d", chainLabel(kind), count))
+				}
+			}
 		}
 		if len(r.MissingProjects) > 0 {
 			gaps = append(gaps, "缺少证据的项目 "+truncateText(100, strings.Join(r.MissingProjects, ", ")))
@@ -69,6 +102,14 @@ func (r *chainReport) gapNotice(m *session.RunManifest) string {
 
 func chainLabel(k string) string {
 	switch k {
+	case "source":
+		return "源码证据不足"
+	case "external":
+		return "缺少外部实现"
+	case "runtime":
+		return "需运行验证"
+	case "unclassified":
+		return "未分类"
 	case "verified":
 		return "已核查"
 	case "issue":
@@ -217,4 +258,29 @@ func incompleteReviewWarning() string {
 }
 func reversedChronologyWarning() string {
 	return " 审核前会话时间晚于审核后会话，请检查选择是否正确。"
+}
+
+func (d comparePageData) markdownWarning() string {
+	if d.Language != exportLanguageEnglish {
+		return d.Warning
+	}
+	warning := d.Warning
+	if mode := modeWarning(d.Before, d.After); mode != "" {
+		warning = strings.Replace(warning, mode, "Review modes differ. File coverage may differ.", 1)
+	}
+	return strings.NewReplacer(
+		legacyCoverageWarning(), " The later session has no coverage record. Confirm apparent fixes manually.",
+		incompleteReviewWarning(), " The later session is incomplete. Check coverage before accepting fixes.",
+		pendingChainsWarning, " Some flows remain unverified in the later session. Check the call chain report before accepting cross-project fixes.",
+		reversedChronologyWarning(), " The earlier session has a later timestamp. Check your selection.",
+	).Replace(warning)
+}
+
+var comparisonLabels = map[string]string{
+	"Session comparison": "会话对比", "Repository": "仓库", "Before review": "审核前", "After review": "审核后",
+	"Notice": "注意", "Results overview": "结果概览", "Status": "状态", "Count": "数量",
+	"New": "新增问题", "Persisting": "未修复问题", "Resolved": "疑似已修复", "Not reviewed": "尚未复查",
+	"No findings in this category.": "当前分类没有问题。", "Category": "类别", "Severity": "严重程度",
+	"Recommendation": "处理建议", "Fix first": "优先修复", "Recommended fix": "建议修复", "Review and schedule": "评估后排期",
+	"Pending confirmation": "需确认事项", "Existing code": "现有代码", "Suggested change": "建议修改",
 }

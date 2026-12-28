@@ -37,8 +37,8 @@ assert.strictEqual(shouldShowUpdateHint("1.8.7", null), false);
 assert.strictEqual(shouldShowUpdateHint("1.8.7", "not-a-version"), false);
 assert.strictEqual(shouldShowUpdateHint("1.8.6+new", "1.8.6+old"), false);
 
-console.log("version tests passed");
-
+assert.strictEqual(semverGt("2.1.8-upstream.1.14.14", "2.1.7-upstream.1.14.14"), true);
+assert.strictEqual(semverGt("2.1.8-upstream.1.14.14", "2.1.8-linux-test.1"), true);
 assert.strictEqual(semverGt("2.1.7-upstream.1.14.14", "2.1.6-upstream.1.14.14"), true);
 assert.strictEqual(semverGt("2.1.6-upstream.1.14.14", "2.1.5-upstream.1.14.14"), true);
 assert.strictEqual(semverGt("2.1.5-upstream.1.14.14", "2.1.4-upstream.1.14.14"), true);
@@ -48,3 +48,5 @@ assert.strictEqual(semverGt("2.1.2-upstream.1.14.10", "2.1.2-upstream.1.14.4"), 
 assert.strictEqual(semverGt("2.1.2-upstream.1.14.4", "2.1.2-upstream.1.14.10"), false);
 assert.strictEqual(semverGt("2.1.2-upstream.1.14.4", "2.1.2"), false);
 assert.strictEqual(parseVersionOutput("ocr v2.1.3-upstream.1.14.14"), "2.1.3-upstream.1.14.14");
+
+console.log("version tests passed");

@@ -66,7 +66,7 @@ func ExportSessionWithLanguage(out io.Writer, root, encodedRepo, sessionID, lang
 	if err != nil {
 		return fmt.Errorf("read embedded pager: %w", err)
 	}
-	js := []byte("localStorage.setItem('ocr-viewer-language', '" + language + "');\n" + string(languageJS) + "\n" + string(pager) + "\n" + string(a11y) + "\n" + string(sessionJS) + "\n" + string(actions))
+	js := []byte(string(languageJS) + "\n" + string(pager) + "\n" + string(a11y) + "\n" + string(sessionJS) + "\n" + string(actions))
 
 	tmpl, err := parseTemplate("session.html")
 	if err != nil {
@@ -85,7 +85,7 @@ func ExportSessionWithLanguage(out io.Writer, root, encodedRepo, sessionID, lang
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, sessionPageData{
 		EncodedRepo: encodedRepo,
-		RepoName:    sessionRepoName(vs.Summary.CWD, encodedRepo),
+		RepoName:    vs.Summary.repoName(encodedRepo),
 		Session:     vs,
 		Analysis:    analysis,
 		Static:      true,

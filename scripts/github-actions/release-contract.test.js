@@ -28,7 +28,7 @@ assert.equal(workflow.split(hostedRunner).length - 1, 2);
 assert.ok(workflow.includes('NOTES_FILE="docs/release-notes-${CURRENT_TAG#v}.md"'));
 assert.ok(workflow.includes("if: env.NODE_AUTH_TOKEN != ''"));
 assert.equal((workflow.match(/npm publish.*--tag upstream/g) || []).length, 2);
-assert.equal(manifest.version, "2.1.7-upstream.1.14.14");
+assert.equal(manifest.version, "2.1.8-upstream.1.14.14");
 const notes = `docs/release-notes-${manifest.version}.md`;
 assert.ok(manifest.files.includes(notes) && fs.existsSync(path.join(root, notes)));
 assert.ok(workflow.includes('node scripts/release-version.js "${GITHUB_REF_NAME#v}"'));

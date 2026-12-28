@@ -1,4 +1,4 @@
-> Kesalahan forbidden saat menyimpan pengaturan bersama telah diperbaiki. Antarmuka web menggunakan model dan autentikasi Git server serta menampilkan repositori dan direktori yang ada. [`2.1.7-upstream.1.14.14`](../release-notes-2.1.7-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> Temuan dan rantai panggilan dalam tinjauan lintas repositori tersedia dalam bahasa Mandarin dan Inggris. Rantai panggilan diciutkan secara default. Status verifikasinya ditampilkan terpisah dari status tinjauan berkas. [`2.1.8-upstream.1.14.14`](../release-notes-2.1.8-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 >
 > Kirim cabang `feature/order` dan `main` ke tiap repositori. Di `/submit`, masukkan kedua nama cabang sekali lalu pilih proyek. Satu proyek mengikuti alur biasa. Beberapa proyek ditinjau dalam satu sesi.
 

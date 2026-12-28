@@ -257,6 +257,59 @@ func TestDiscoverRepos_SkipsDirsWithNoJSONL(t *testing.T) {
 	}
 }
 
+func TestJointRepositoryDisplayAndHistory(t *testing.T) {
+	root := t.TempDir()
+	const encoded = "root-.opencodereview-joint-crm-canal-server+crm-mall-server+crm-mdm-web-63d015a52a59-956101c552b0d960"
+	const older = "root-.opencodereview-joint-web+api-63d015a52a59"
+	const compact = "root-.opencodereview-joint-3-projects-63d015a52a59-1b1308b9664c726d"
+	header := `{"type":"session_start","sessionId":"abc","cwd":"/joint/tmp","joint_projects":["crm-canal-server","crm-mall-server","crm-mdm-web"]}`
+	for dir, data := range map[string]string{encoded: header, older: `{"type":"session_start","cwd":"/joint/old"}`, compact: header, "opt-dims-code-crm-mall-server": `{"type":"session_start"}`} {
+		if err := os.Mkdir(filepath.Join(root, dir), 0700); err != nil {
+			t.Fatal(err)
+		}
+		writeJSONL(t, filepath.Join(root, dir, "abc.jsonl"), data, `{"type":"session_end"}`)
+	}
+	repos, err := DiscoverRepos(root)
+	if err != nil || len(repos) != 4 {
+		t.Fatal(repos, err)
+	}
+	for _, repo := range repos {
+		switch repo.EncodedPath {
+		case encoded, compact:
+			if !strings.HasPrefix(repo.JointLabel, jointProjectLabel(3)) || repo.ProjectNames != "crm-canal-server · crm-mall-server · crm-mdm-web" {
+				t.Fatal(repo)
+			}
+		case older:
+			if repo.ProjectNames != "web · api" || !strings.HasSuffix(repo.JointLabel, "#63d015a5") {
+				t.Fatal(repo)
+			}
+		default:
+			if repo.JointLabel != "" || repo.ProjectNames != "" {
+				t.Fatal("single project relabeled", repo)
+			}
+		}
+	}
+	if label, names := jointRepoDisplay(compact, nil); !strings.HasPrefix(label, jointProjectLabel(3)) || names != "" {
+		t.Fatal(label, names)
+	}
+	rr := httptest.NewRecorder()
+	handleRepos(rr, httptest.NewRequest("GET", "/", nil), root)
+	body := rr.Body.String()
+	if rr.Code != 200 || !strings.Contains(body, "#956101c5") || !strings.Contains(body, "#1b1308b9") || !strings.Contains(body, "crm-canal-server · crm-mall-server · crm-mdm-web") {
+		t.Fatal("missing joint project label or unique task suffix")
+	}
+	for _, want := range []string{`href="/r/` + older + `"`, `data-delete-repository="/r/` + older + `/delete"`, `data-repository-name="` + older + `"`} {
+		if !strings.Contains(strings.ReplaceAll(body, "&#43;", "+"), want) {
+			t.Errorf("lost encoded path for %s", want)
+		}
+	}
+	rr = httptest.NewRecorder()
+	handleSessions(rr, httptest.NewRequest("GET", "/r/"+encoded, nil), root, encoded)
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "#956101c5") {
+		t.Fatal("session list did not reuse joint label")
+	}
+}
+
 func TestListSessions(t *testing.T) {
 	root := t.TempDir()
 	repoDir := filepath.Join(root, "myrepo")

@@ -1,4 +1,4 @@
-> Ortak ayarları kaydederken oluşan forbidden hatası giderildi. Web arayüzü sunucudaki modeli ve Git kimlik doğrulamasını kullanır, mevcut depoları ve dizinlerini gösterir. [`2.1.7-upstream.1.14.14`](../release-notes-2.1.7-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> Birden çok depoyu kapsayan incelemelerde bulgular ve çağrı zincirleri Çince veya İngilizce görüntülenebilir. Zincirler varsayılan olarak daraltılır. Doğrulama bekleyen zincirler dosya incelemesinin durumundan ayrı gösterilir. [`2.1.8-upstream.1.14.14`](../release-notes-2.1.8-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 >
 > `feature/order` ve `main` dallarını her depoya gönderin. `/submit` sayfasında iki dalı bir kez girip projeleri seçin. Tek proje için mevcut akış korunur. Birden fazla proje aynı oturumda incelenir.
 

@@ -452,7 +452,12 @@ func TestNewMux_RouteDispatch(t *testing.T) {
 		{
 			name: "Markdown comparison export", target: "/r/myrepo/compare/export.md?before=s1&after=s2",
 			status:   http.StatusOK,
-			contains: []string{"# 会话对比", "## New", "## Persisting", "| 状态 | 数量 |"}, // allow-non-english: localized viewer regression assertion
+			contains: []string{"# 会话对比", "## 新增问题", "## 未修复问题", "| 状态 | 数量 |"}, // allow-non-english: localized viewer regression assertion
+		},
+		{
+			name: "English Markdown comparison export", target: "/r/myrepo/compare/export.md?before=s1&after=s2&lang=en",
+			status:   http.StatusOK,
+			contains: []string{"# Session comparison", "## New", "## Persisting", "| Status | Count |"},
 		},
 		{
 			name: "compare wins over the sessionID wildcard", target: "/r/myrepo/compare?before=s1&after=s2",

@@ -34,7 +34,7 @@
         {{if not .Session.Summary.AnalysisEnabled}}
         <span><strong>耗时</strong> {{formatDuration .Session.Summary.DurationSec}}</span>
         <span><strong>文件</strong> {{.Session.Summary.FileCount}}</span>
-        <span><strong>状态</strong> {{template "meta-status" .Session.Summary}}</span>
+        <span><strong>{{if .Session.Chains}}文件审核{{else}}状态{{end}}</strong> {{template "meta-status" .Session.Summary}}</span>
         {{end}}
     </div>
     {{if .Session.Summary.AnalysisEnabled}}
@@ -47,30 +47,45 @@
 {{if or (not .Analysis) .Static}}
 <div id="review">
 {{with .Session.Chains}}
-<section class="token-summary chain-report" id="call-chains">
-    <h2>业务调用链</h2>
-    <div class="meta">
-        {{if $.Session.Summary.Running}}<span class="status-pill status-running">审核中</span>{{else if .Incomplete}}<span class="status-pill status-incomplete">审核不完整</span>{{else}}<span class="status-pill status-complete">已核查</span>{{end}}
-        <span><strong>已记录链路</strong> {{len .Flows}}</span>
-        <span><strong>未验证</strong> {{.Unverified}}</span>
-        <span><strong>缺少证据的文件</strong> {{len .Missing}}</span>
-        <span><strong>排除文件</strong> {{.Excluded}}</span>
-    </div>
+<details class="token-summary chain-report" id="call-chains">
+    <summary class="chain-heading">
+        <span class="chain-title"><span class="chevron-sm" aria-hidden="true">{{icon "chevron-right"}}</span>业务调用链</span>
+        {{if $.Session.Summary.Running}}<span class="status-pill status-running">审核中</span>{{else}}<span class="status-pill chain-{{.State}}">{{.Label}}</span>{{end}}
+        <span class="meta">
+            <span><strong>已记录链路</strong> {{len .Flows}}</span>
+            <span><strong>未验证</strong> {{.Unverified}}</span>
+            <span><strong>缺少证据的文件</strong> {{len .Missing}}</span>
+            <span><strong>排除文件</strong> {{.Excluded}}</span>
+        </span>
+    </summary>
     {{if not $.Session.Summary.Running}}
       {{with .Notice}}<p class="form-help">{{.}}</p>{{end}}
+      {{if eq .State "pending"}}<p class="form-help">已记录的问题仍可查看。待验证链路的跨项目行为尚未确认，请按补查建议核实。</p>{{end}}
       {{if .MissingProjects}}<details><summary>缺少证据的项目</summary>{{range .MissingProjects}}<div><code>{{.}}</code></div>{{end}}</details>{{end}}
       {{if .Missing}}<details><summary>缺少证据的文件</summary>{{range .Missing}}<div><code>{{.}}</code></div>{{end}}</details>{{end}}
     {{end}}
-    {{range .Flows}}
-    <details class="chain-flow" {{if or (eq .Status "issue") (eq .Status "unverified")}}open{{end}}>
-        <summary><span class="status-pill chain-{{.Status}}">{{chainLabel .Status}}</span> <strong data-i18n-skip>{{.Name}}</strong></summary>
-        <p data-i18n-skip>{{.Conclusion}}</p>
-        <ol>{{range .Steps}}<li>{{if .Via}}<small>调用标识 <code>{{.Via}}</code> → </small>{{end}}<code>{{.Path}}:{{.Line}}</code> {{if .Previous}}<small>修改前</small>{{end}} <span data-i18n-skip>{{.Action}}</span><div><code>{{.Quote}}</code></div></li>{{end}}</ol>
-        <dl>{{range $key, $value:=.Checks}}<dt>{{chainLabel $key}}</dt><dd data-i18n-skip>{{$value}}</dd>{{end}}</dl>
+    <p class="form-help" data-chain-language-note hidden>部分链路仅保存了单语内容。浏览器本地翻译不可用时显示原文，重新提交审核可生成双语报告。</p>
+    {{range $flow := .Flows}}
+    <details class="chain-flow">
+        <summary>
+            <span class="status-pill chain-{{.Status}}">{{chainLabel .Status}}</span>
+            {{with .Gap}}<span class="status-pill status-incomplete">{{chainLabel .Kind}}</span>{{end}}
+            <strong>{{template "chain-text" (dict "en" .Name "zh" .NameZH)}}</strong>
+        </summary>
+        <p>{{template "chain-text" (dict "en" .Conclusion "zh" .ConclusionZH)}}</p>
+        {{with .Gap}}<p><strong>补查关键词</strong> <code>{{.SearchText}}</code> · <strong>下一步</strong> {{template "chain-text" (dict "en" .NextStep "zh" .NextStepZH)}}</p>{{end}}
+        <ol>{{range .Steps}}<li>
+            {{if .Via}}<small>调用标识 <code>{{.Via}}</code> → </small>{{end}}<code>{{.Path}}:{{.Line}}</code> {{if .Previous}}<small>修改前</small>{{end}}
+            {{template "chain-text" (dict "en" .Action "zh" .ActionZH)}}
+            <div><code>{{.Quote}}</code></div>
+        </li>{{end}}</ol>
+        <dl>{{range $key, $value := .Checks}}
+            <dt>{{chainLabel $key}}</dt><dd>{{template "chain-text" (dict "en" $value "zh" (index $flow.ChecksZH $key))}}</dd>
+        {{end}}</dl>
     </details>
     {{end}}
     <p class="form-help">基于选中仓库的静态代码核查，未执行真实接口联调。排除文件不计入覆盖范围。</p>
-</section>
+</details>
 {{end}}
 {{if .Session.Summary.AnalysisEnabled}}
     <div class="meta review-outcome">{{template "review-outcome" .Session.Summary}}</div>
@@ -222,6 +237,7 @@
     </div>
     </div>
     <div class="finding-tools"><label>搜索问题<input type="search" data-comment-search placeholder="文件路径或问题描述"></label></div>
+    {{if .Session.Chains}}<p class="form-help" data-finding-language-note hidden>部分问题仅保存了单语内容。浏览器本地翻译不可用时显示原文，重新提交审核可生成双语报告。</p>{{end}}
     <div class="comment-groups">
     {{range groupCommentsByFile .Session.Comments}}
     <details class="comment-file-group" open hidden>
@@ -241,9 +257,9 @@
                     {{if .StartLine}}<span class="comment-lines{{if $numbered}} sr-only{{end}}">L{{.StartLine}}{{if and .EndLine (ne .EndLine .StartLine)}}-L{{.EndLine}}{{end}}</span>{{end}}
                     <span class="comment-badge mark-chip" data-mark-chip title="问题唯一 ID">ID {{.ID}}</span>
                 </div>
-                <div class="comment-content">{{.Content}}</div>
-                {{if .CodeAttribution}}<div class="comment-attribution"><strong>代码段最后修改人：</strong> {{.CodeAttribution.Summary}}</div>{{end}}
-                {{if .PendingConfirmation}}<div class="pending-confirmation"><strong>Pending confirmation:</strong> {{.PendingConfirmation}}</div>{{end}}
+                <div class="comment-content">{{template "finding-text" (dict "zh" .Content "en" .ContentEN "joint" $.Session.Chains)}}</div>
+                {{if .CodeAttribution}}<div class="comment-attribution"><strong>代码段最后修改人：</strong> <span data-i18n-skip>{{.CodeAttribution.Summary}}</span></div>{{end}}
+                {{if or .PendingConfirmation .PendingConfirmationEN}}<div class="pending-confirmation"><strong>{{if $.Session.Chains}}需确认事项：{{else}}Pending confirmation:{{end}}</strong> {{template "finding-text" (dict "zh" .PendingConfirmation "en" .PendingConfirmationEN "joint" $.Session.Chains)}}</div>{{end}}
                 {{if or .ExistingCode .SuggestionCode}}
                 <div class="comment-code-diff">
                     {{if .ExistingCode}}
@@ -406,8 +422,16 @@
 
 {{define "breadcrumbs"}}<span class="sep">/</span>{{if $.Static}}<span class="crumb">{{.RepoName}}</span>{{else}}<a href="/r/{{.EncodedRepo}}">{{.RepoName}}</a>{{end}}<span class="sep">/</span><span class="current">{{.Session.Summary.SessionID | truncate 12}}</span>{{end}}
 
+{{define "chain-text" -}}
+    {{- if and .en .zh -}}
+        <span data-i18n-skip lang="zh-CN">{{.zh}}</span><span data-i18n-skip lang="en">{{.en}}</span>
+    {{- else if or .en .zh -}}
+        <span data-i18n-skip data-chain-original>{{or .en .zh}}</span>
+    {{- end -}}
+{{- end}}
+
 {{define "review-outcome"}}
-<span><strong>Status:</strong> {{template "meta-status" .}}</span>
+<span><strong>{{if .ChainStatus}}文件审核{{else}}Status:{{end}}</strong> {{template "meta-status" .}}</span>
 <span><strong>Files:</strong> {{.FileCount}}</span>
 <span><strong>Duration:</strong> {{formatDuration .DurationSec}}</span>
 {{end}}
@@ -421,7 +445,7 @@
 
 {{/* Terminal-state rendering for the meta bar: classed by outcome, unclassed
      for unrecognized states. Invoked with .Session.Summary as dot. */}}
-{{define "meta-status"}}{{if or .Aborted (eq .TerminalState "aborted")}}<span class="meta-status status-aborted">已中止</span>{{else if .Running}}<span class="meta-status status-running">审核中</span>{{else if .Legacy}}<span class="meta-status status-legacy">旧版会话</span>{{else if eq .TerminalState "complete"}}<span class="meta-status status-complete">已完成</span>{{else if eq .TerminalState "partial"}}<span class="meta-status status-partial">部分完成</span>{{else if eq .TerminalState "failed"}}<span class="meta-status status-failed">失败</span>{{else if eq .TerminalState "skipped"}}<span class="meta-status status-legacy">已跳过</span>{{else}}<span class="meta-status">{{statusLabel .TerminalState}}</span>{{end}}{{end}}
+{{define "meta-status"}}{{$state := .FileReviewState}}{{if or .Aborted (eq $state "aborted")}}<span class="meta-status status-aborted">已中止</span>{{else if .Running}}<span class="meta-status status-running">审核中</span>{{else if .Legacy}}<span class="meta-status status-legacy">旧版会话</span>{{else if eq $state "complete"}}<span class="meta-status status-complete">已完成</span>{{else if eq $state "partial"}}<span class="meta-status status-partial">部分完成</span>{{else if eq $state "failed"}}<span class="meta-status status-failed">失败</span>{{else if eq $state "skipped"}}<span class="meta-status status-legacy">已跳过</span>{{else}}<span class="meta-status">{{statusLabel $state}}</span>{{end}}{{end}}
 
 {{define "task-cards"}}
 <details class="file-accordion" data-pagination-item>

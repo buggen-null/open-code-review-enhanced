@@ -39,8 +39,40 @@ func SessionsRoot() (string, error) {
 // RepoInfo represents a discovered repository from the sessions directory.
 type RepoInfo struct {
 	EncodedPath  string // encoded directory name on disk
+	JointLabel   string
+	ProjectNames string
 	SessionCount int
 	LastModified time.Time
+}
+
+// Older sessions only have the generated directory label and snapshot suffixes.
+var jointFolder = regexp.MustCompile(`(?:^|-)joint-(.+)-([a-f0-9]{12})(?:-([a-f0-9]{16}))?$`)
+
+func jointRepoDisplay(encoded string, projects []string) (string, string) {
+	count := len(projects)
+	var id string
+	if match := jointFolder.FindStringSubmatch(encoded); match != nil {
+		id = match[3]
+		if id == "" {
+			id = match[2]
+		}
+		if count == 0 {
+			if n, ok := strings.CutSuffix(match[1], "-projects"); ok && !strings.Contains(n, "+") {
+				count, _ = strconv.Atoi(n)
+			} else {
+				projects = strings.Split(match[1], "+")
+				count = len(projects)
+			}
+		}
+	}
+	if count < 2 {
+		return "", ""
+	}
+	label := jointProjectLabel(count)
+	if id != "" {
+		label += " · #" + id[:8]
+	}
+	return label, strings.Join(projects, " · ")
 }
 
 // DiscoverRepos walks the sessions root and returns one entry per subdirectory.
@@ -60,6 +92,7 @@ func DiscoverRepos(root string) ([]RepoInfo, error) {
 		}
 		repoDir := filepath.Join(root, e.Name())
 		info := RepoInfo{EncodedPath: e.Name()}
+		var latest string
 
 		subEntries, err := os.ReadDir(repoDir)
 		if err != nil {
@@ -68,14 +101,20 @@ func DiscoverRepos(root string) ([]RepoInfo, error) {
 		for _, se := range subEntries {
 			if strings.HasSuffix(se.Name(), ".jsonl") {
 				info.SessionCount++
-				if fi, err := se.Info(); err == nil {
+				if fi, err := se.Info(); err == nil && fi.Mode().IsRegular() {
 					if fi.ModTime().After(info.LastModified) {
 						info.LastModified = fi.ModTime()
+						latest = filepath.Join(repoDir, se.Name())
 					}
 				}
 			}
 		}
 		if info.SessionCount > 0 {
+			var projects []string
+			if latest != "" {
+				projects = sessionHeader(latest).JointProjects
+			}
+			info.JointLabel, info.ProjectNames = jointRepoDisplay(info.EncodedPath, projects)
 			repos = append(repos, info)
 		}
 	}
@@ -89,8 +128,8 @@ func DiscoverRepos(root string) ([]RepoInfo, error) {
 // SessionSummary is built from session metadata, live progress/checkpoint
 // records, and the optional terminal session_end record.
 type SessionSummary struct {
-	chainsVerified  bool
-	chainGap        string
+	jointProjects   []string
+	ChainStatus     *chainStatus `json:"ChainStatus,omitempty"`
 	AnalysisEnabled bool
 	SessionID       string
 	Timestamp       time.Time
@@ -124,6 +163,13 @@ type SessionSummary struct {
 	hasProgressTotal bool
 	SelectedPaths    []string
 	selectedPathSet  map[string]struct{}
+}
+
+func (s SessionSummary) FileReviewState() string {
+	if s.ChainStatus != nil && s.RunManifest != nil && s.TerminalState == "incomplete" {
+		return string(s.RunManifest.TerminalState)
+	}
+	return s.TerminalState
 }
 
 func (s SessionSummary) ProgressPercent() int {
@@ -537,19 +583,21 @@ func readJSONLLines(r io.Reader, visit func([]byte)) error {
 
 // ReviewComment represents a single code review finding from a session.
 type ReviewComment struct {
-	FilePath            string
-	Content             string
-	SuggestionCode      string
-	PendingConfirmation string
-	ExistingCode        string
-	StartLine           int
-	EndLine             int
-	Category            string // bug, security, performance, maintainability, test, style, documentation, other
-	Severity            string // critical, high, medium, low
-	CodeAttribution     *model.CodeAttribution
-	MarkID              string `json:"-"`
-	ID                  string `json:"-"`
-	Reused              bool   `json:"-"`
+	FilePath              string
+	Content               string
+	SuggestionCode        string
+	PendingConfirmation   string
+	ContentEN             string `json:"ContentEN,omitempty"`
+	PendingConfirmationEN string `json:"PendingConfirmationEN,omitempty"`
+	ExistingCode          string
+	StartLine             int
+	EndLine               int
+	Category              string // bug, security, performance, maintainability, test, style, documentation, other
+	Severity              string // critical, high, medium, low
+	CodeAttribution       *model.CodeAttribution
+	MarkID                string `json:"-"`
+	ID                    string `json:"-"`
+	Reused                bool   `json:"-"`
 }
 
 // ViewSession holds fully parsed records for one session.
@@ -1010,6 +1058,10 @@ func readSession(reader io.Reader, sessionID string) (*ViewSession, error) {
 					}
 					if v, ok := cm["content"].(string); ok {
 						rc.Content = v
+					}
+					if vs.Chains != nil {
+						rc.ContentEN, _ = cm["content_en"].(string)
+						rc.PendingConfirmationEN, _ = cm["pending_confirmation_en"].(string)
 					}
 					if v, ok := cm["suggestion_code"].(string); ok {
 						rc.SuggestionCode = v

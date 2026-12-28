@@ -37,7 +37,7 @@ Copyright 2026 alibaba/open-code-review Contributors
           <label>代码存放目录<input name="repo_dir" type="text" value="{{.RepoDir}}" placeholder="默认：{{.RepoRoot}}"><small class="form-help">留空使用公共代码目录。多个仓库会分别使用项目子目录。</small></label>
         </div>
       </details>
-      <p class="form-help" data-joint-hint hidden>联合评审将核对调用链和源码证据。缺少证据时会标记审核不完整。所有项目都需要有这两个远程分支。</p>
+      <p class="form-help" data-joint-hint hidden>联合评审分别显示文件审核和链路核查状态。所有项目都需要有这两个远程分支。</p>
     </section>
     <h2>审核选项</h2>
     {{if or .Profiles .MissingProfile}}

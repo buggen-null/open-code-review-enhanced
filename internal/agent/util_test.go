@@ -9,7 +9,9 @@ import (
 
 	"github.com/alibaba/open-code-review/internal/config/template"
 	"github.com/alibaba/open-code-review/internal/llm"
+	"github.com/alibaba/open-code-review/internal/reviewtask"
 	"github.com/alibaba/open-code-review/internal/session"
+	"github.com/alibaba/open-code-review/internal/tool"
 )
 
 func TestStripEmptyPlanBlock(t *testing.T) {
@@ -50,6 +52,28 @@ func TestStripEmptyPlanBlock(t *testing.T) {
 				t.Errorf("stripEmptyPlanBlock() left literal {{plan_guidance}} in output: %q", got)
 			}
 		})
+	}
+}
+
+func TestChainLanguageOnlyAppliesToJointReviews(t *testing.T) {
+	reviewer := &Agent{}
+	reviewer.args.Template.MainTask.Messages = []template.ChatMessage{{Role: "system", Content: "Review."}, {Role: "user", Content: "{{diffs}}"}}
+	reviewer.args.RuntimeConfig.Language = "zh-CN"
+	reviewer.args.Template.ApplyLanguage(reviewer.args.RuntimeConfig.Language)
+	for _, joint := range []bool{false, true, false} {
+		reviewer.args.ChainReader = nil
+		if joint {
+			reviewer.args.ChainReader = &tool.FileReader{}
+		}
+		messages := reviewer.buildMainTaskMessages("", "", "source", "", "")
+		system := messages[0].ExtractText()
+		want := reviewer.args.Template.MainTask.Messages[0].Content
+		if joint {
+			want = "Review.\n\n" + reviewtask.ChainLanguage
+		}
+		if system != want || messages[1].ExtractText() != "source" {
+			t.Fatalf("joint=%v: unexpected messages: %v", joint, messages)
+		}
 	}
 }
 

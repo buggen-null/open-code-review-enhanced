@@ -1563,6 +1563,9 @@ func (a *Agent) buildMainTaskMessages(rule, changeFiles, diffs, planResult, conf
 	messages := make([]llm.Message, 0, len(rawMsgs))
 	for _, m := range rawMsgs {
 		content := m.Content
+		if a.args.ChainReader != nil && m.Role == "system" {
+			content = template.ReplaceLanguageInstruction(content, a.args.RuntimeConfig.Language, reviewtask.ChainLanguage)
+		}
 		if planResult == "" {
 			content = stripEmptyPlanBlock(content)
 		}

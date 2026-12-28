@@ -4,7 +4,6 @@
 package viewer
 
 import (
-	"bufio"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -88,6 +87,7 @@ type ReviewSubmission struct {
 	DefaultPrompt   bool            `json:"default_prompt"`
 	ExtraPrompt     string          `json:"extra_prompt,omitempty"`
 	Status          string          `json:"status"`
+	ChainStatus     *chainStatus    `json:"chain_status,omitempty"`
 	QueuePosition   int             `json:"queue_position,omitempty"`
 	StartedAt       time.Time       `json:"started_at,omitempty"`
 	FinishedAt      time.Time       `json:"finished_at,omitempty"`
@@ -314,6 +314,10 @@ func (q *reviewQueue) dispatch() {
 }
 
 func (q *reviewQueue) update(id, status, sessionID, message string) {
+	q.updateWithChains(id, status, sessionID, message, nil)
+}
+
+func (q *reviewQueue) updateWithChains(id, status, sessionID, message string, chains *chainStatus) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	for i := range q.items {
@@ -330,6 +334,7 @@ func (q *reviewQueue) update(id, status, sessionID, message string) {
 			return
 		}
 		q.items[i].Status = status
+		q.items[i].ChainStatus = chains
 		q.items[i].SessionID = sessionID
 		if sessionID != "" {
 			q.items[i].readSessionModel()
@@ -762,22 +767,30 @@ func runReviewProcess(ctx context.Context, exe string, args []string, repoDir st
 }
 
 type reviewSessionStart struct {
-	Type      string `json:"type"`
-	SessionID string `json:"sessionId"`
-	CWD       string `json:"cwd"`
-	Timestamp string `json:"timestamp"`
-	Model     string `json:"model"`
+	JointProjects []string `json:"joint_projects,omitempty"`
+	Type          string   `json:"type"`
+	SessionID     string   `json:"sessionId"`
+	CWD           string   `json:"cwd"`
+	Timestamp     string   `json:"timestamp"`
+	Model         string   `json:"model"`
 }
 
 func readReviewStart(path, repoDir string) (reviewSessionStart, bool) {
+	start := sessionHeader(path)
+	return start, start.SessionID != "" && filepath.Clean(start.CWD) == filepath.Clean(repoDir)
+}
+
+func sessionHeader(path string) reviewSessionStart {
 	var start reviewSessionStart
 	file, err := os.Open(path)
 	if err != nil {
-		return start, false
+		return start
 	}
 	defer file.Close()
-	err = json.NewDecoder(bufio.NewReader(file)).Decode(&start)
-	return start, err == nil && start.Type == "session_start" && start.SessionID != "" && filepath.Clean(start.CWD) == filepath.Clean(repoDir)
+	if json.NewDecoder(io.LimitReader(file, 64<<10)).Decode(&start) != nil || start.Type != "session_start" {
+		return reviewSessionStart{}
+	}
+	return start
 }
 
 func (item *ReviewSubmission) readSessionModel() {

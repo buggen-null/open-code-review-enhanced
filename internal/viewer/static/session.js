@@ -5,6 +5,110 @@
 // make that wrapper an arrow-key reachable region like the list-page tables.
 ocrArrowScroll(document.querySelector(".token-breakdown-body"));
 
+// Legacy sessions contain single-language prose. Only translate visible text
+// with an installed language pack, never sending the report off device.
+(function () {
+    const report = document.querySelector('#call-chains');
+    if (!report) return;
+    const findings = document.querySelectorAll('[data-finding-original]');
+    const fields = [...report.querySelectorAll('[data-chain-original]'), ...findings];
+    if (!fields.length) return;
+    const note = report.querySelector('[data-chain-language-note]');
+    const findingNote = document.querySelector('[data-finding-language-note]');
+    if (!window.IntersectionObserver) {
+        note.hidden = fields.length === findings.length;
+        if (findings.length) findingNote.hidden = false;
+        return;
+    }
+    const language = () => document.documentElement.lang === 'en' ? 'en' : 'zh';
+    const translators = new Map();
+    const translations = new Map();
+    const visible = new Set();
+    const originals = new WeakMap();
+
+    async function translator(sourceLanguage, targetLanguage) {
+        const options = {sourceLanguage, targetLanguage};
+        if (!window.Translator || await window.Translator.availability(options) !== 'available') return null;
+        return window.Translator.create(options);
+    }
+
+    async function translate(text, target, field, hint) {
+        const source = /\p{Script=Han}/u.test(text) ? 'zh' : 'en';
+        if (!text.trim() || source === target) return text;
+        hint.hidden = false;
+        if (!translators.has(target)) translators.set(target, translator(source, target).catch(() => null));
+        const local = await translators.get(target);
+        if (!local || language() !== target || !visible.has(field)) return text;
+        if (!translations.has(text)) translations.set(text, local.translate(text).catch(() => text));
+        return (await translations.get(text)) || text;
+    }
+
+    // Older reports sometimes have Chinese labels but English values.
+    const headings = {
+        '标题': 'Title', '风险等级': 'Severity', '问题类型': 'Category', '问题来源': 'Origin',
+        '代码位置': 'Location', '接口信息': 'API', '问题描述': 'Description', '影响分析': 'Impact',
+        '修复方案': 'Fix', '修复后代码': 'Fixed code', '验证方式': 'Verification', '需确认事项': 'Pending confirmation',
+    };
+    const literal = new Set(['Severity', 'Category', 'Location', 'API', 'Fixed code']);
+    async function findingText(text, target, field) {
+        const lines = text.split('\n');
+        let preserve = false, fence = '';
+        const result = await Promise.all(lines.map(async line => {
+            const marker = /^\s*(`{3,}|~{3,})/.exec(line);
+            if (fence) {
+                if (line.trim().startsWith(fence)) fence = '';
+                return line;
+            }
+            if (marker) {
+                fence = marker[1];
+                return line;
+            }
+            const match = /^([^：:]+)[：:]\s*(.*)$/.exec(line);
+            if (!match || !Object.hasOwn(headings, match[1])) {
+                if (preserve) return line;
+                return translate(line, target, field, findingNote);
+            }
+            const [, label, value] = match;
+            preserve = literal.has(headings[label]);
+            const heading = target === 'en' ? headings[label] + ': ' : label + '：';
+            if (value === '无' || value === 'None') return heading + (target === 'en' ? 'None' : '无');
+            if (preserve) return heading + value;
+            return heading + await translate(value, target, field, findingNote);
+        }));
+        return result.join('\n');
+    }
+
+    async function display(field) {
+        const target = language();
+        const text = originals.get(field);
+        const result = field.hasAttribute('data-finding-original')
+            ? await findingText(text, target, field)
+            : await translate(text, target, field, note);
+        if (language() === target && result) field.firstChild.data = result;
+    }
+
+    const observer = new window.IntersectionObserver(entries => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting) {
+                visible.delete(entry.target);
+                continue;
+            }
+            visible.add(entry.target);
+            display(entry.target);
+        }
+    });
+    for (const field of fields) {
+        originals.set(field, field.textContent);
+        observer.observe(field);
+    }
+    document.querySelector('[data-language-switch]').addEventListener('change', () => {
+        note.hidden = true;
+        if (findingNote) findingNote.hidden = true;
+        fields.forEach(field => { field.firstChild.data = originals.get(field); });
+        visible.forEach(display);
+    });
+})();
+
 document.querySelectorAll('.response-text').forEach(function(el) {
     const text = el.textContent;
     const esc = function(s) {
@@ -122,9 +226,12 @@ if (analysisProse && citations.size) {
             filter.setAttribute('aria-pressed', String(isActive));
         });
 
-        const visibleCount = [...document.querySelectorAll('[data-comment-card]')].filter(cardMatches).length;
         findingsPager.refresh();
+        updateSummary();
+    }
 
+    function updateSummary() {
+        const visibleCount = [...document.querySelectorAll('[data-comment-card]')].filter(cardMatches).length;
         // Count mark-hidden separately from filter-hidden so the toolbar
         // attributes each hidden card to its cause: "hidden" means hidden by
         // a mark, never crowded out by the severity/category filters.
@@ -191,7 +298,7 @@ if (analysisProse && citations.size) {
                 const cards = [...group.querySelectorAll('[data-comment-card]')];
                 const count = cards.filter(card => !card.hidden).length;
                 group.hidden = count === 0;
-                group.querySelector('[data-comment-count]').textContent = document.documentElement.lang === 'en' ? `${count} findings` : count + ' 条问题';
+                group.querySelector('[data-comment-count]').textContent = document.documentElement.lang === 'en' ? `${count} ${count === 1 ? 'finding' : 'findings'}` : count + ' 条问题';
             });
         }
     });
@@ -352,5 +459,11 @@ if (analysisProse && citations.size) {
         }
     });
 
+    document.querySelector('[data-language-switch]')?.addEventListener('change', () => {
+        document.querySelectorAll('[data-comment-card]').forEach(card => {
+            if (card.dataset.mark) applyMarkState(card, card.dataset.mark);
+        });
+        updateSummary();
+    });
     updateFilterState();
 })();

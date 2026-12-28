@@ -1,4 +1,4 @@
-> Corrigido o erro forbidden ao salvar as configurações compartilhadas. A interface usa o modelo e a autenticação Git do servidor e exibe os repositórios existentes e seus diretórios. [`2.1.7-upstream.1.14.14`](../release-notes-2.1.7-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> Nas revisões de vários repositórios, os problemas e as cadeias de chamadas aparecem em chinês ou inglês. As cadeias ficam recolhidas por padrão e as verificações pendentes aparecem separadas do progresso da revisão dos arquivos. [`2.1.8-upstream.1.14.14`](../release-notes-2.1.8-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 >
 > Envie as branches `feature/order` e `main` para cada repositório. Em `/submit`, informe o par de branches uma vez e selecione os projetos. Um projeto segue o fluxo habitual. Vários projetos compartilham uma sessão.
 

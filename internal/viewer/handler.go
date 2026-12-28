@@ -59,6 +59,11 @@ func handleSessionProgress(w http.ResponseWriter, r *http.Request, root, repo, s
 		"state":      state,
 		"label":      label,
 	}
+	if chains := summary.ChainStatus; chains != nil && !summary.Running {
+		payload["chain_state"] = chains.State
+		payload["chain_label"] = chains.Label()
+		payload["unverified"] = chains.Unverified
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_ = json.NewEncoder(w).Encode(payload)
 }
@@ -119,11 +124,10 @@ func handleSessions(w http.ResponseWriter, r *http.Request, root, repo string) {
 		return
 	}
 
-	// Derive a display name from the first session's CWD
 	name := repo
 	for _, s := range summaries {
-		if s.CWD != "" {
-			name = filepath.Base(s.CWD)
+		if s.CWD != "" || len(s.jointProjects) > 0 {
+			name = s.repoName(repo)
 			break
 		}
 	}
@@ -152,8 +156,11 @@ type sessionPageData struct {
 	Language  string
 }
 
-func sessionRepoName(cwd, encodedRepo string) string {
-	if name := filepath.Base(cwd); name != "." && name != "" {
+func (s SessionSummary) repoName(encodedRepo string) string {
+	if label, _ := jointRepoDisplay(encodedRepo, s.jointProjects); label != "" {
+		return label
+	}
+	if name := filepath.Base(s.CWD); name != "." && name != "" {
 		return name
 	}
 	return encodedRepo
@@ -172,7 +179,7 @@ func handleSession(w http.ResponseWriter, r *http.Request, root, repo, sessionID
 
 	renderTemplate(w, "session.html", sessionPageData{
 		EncodedRepo: repo,
-		RepoName:    sessionRepoName(vs.Summary.CWD, repo),
+		RepoName:    vs.Summary.repoName(repo),
 		Session:     vs,
 	})
 }
@@ -196,6 +203,7 @@ type comparePageData struct {
 	// page, while "Resolved (0)" is itself the answer the reader came for.
 	Buckets     []compareBucket
 	Recommended int
+	Language    string
 	Static      bool
 	InlineCSS   template.CSS
 	InlineJS    template.JS
@@ -212,16 +220,19 @@ func toLlmComments(comments []*ReviewComment) []model.LlmComment {
 			continue
 		}
 		out = append(out, model.LlmComment{
-			Path:                c.FilePath,
-			Content:             c.Content,
-			SuggestionCode:      c.SuggestionCode,
-			PendingConfirmation: c.PendingConfirmation,
-			ExistingCode:        c.ExistingCode,
-			StartLine:           c.StartLine,
-			EndLine:             c.EndLine,
-			Category:            c.Category,
-			Severity:            c.Severity,
-			CodeAttribution:     c.CodeAttribution,
+			ID:                    c.ID,
+			Path:                  c.FilePath,
+			Content:               c.Content,
+			SuggestionCode:        c.SuggestionCode,
+			PendingConfirmation:   c.PendingConfirmation,
+			ContentEN:             c.ContentEN,
+			PendingConfirmationEN: c.PendingConfirmationEN,
+			ExistingCode:          c.ExistingCode,
+			StartLine:             c.StartLine,
+			EndLine:               c.EndLine,
+			Category:              c.Category,
+			Severity:              c.Severity,
+			CodeAttribution:       c.CodeAttribution,
 		})
 	}
 	return out
@@ -299,10 +310,7 @@ func handleCompareFormat(w http.ResponseWriter, r *http.Request, root, repo stri
 		av.Summary.RunManifest,
 	)
 
-	name := filepath.Base(av.Summary.CWD)
-	if name == "." || name == "" {
-		name = repo
-	}
+	name := av.Summary.repoName(repo)
 
 	warning := modeWarning(bv.Summary, av.Summary)
 	if av.Summary.RunManifest == nil {
@@ -310,6 +318,8 @@ func handleCompareFormat(w http.ResponseWriter, r *http.Request, root, repo stri
 	}
 	if av.Summary.Running || av.Summary.Aborted || av.Summary.FailedCount > 0 || av.Summary.TerminalState == "incomplete" || av.Summary.TerminalState == "partial" || av.Summary.TerminalState == "failed" {
 		warning += incompleteReviewWarning()
+	} else if av.Summary.ChainStatus != nil && av.Summary.ChainStatus.State == "pending" {
+		warning += pendingChainsWarning
 	}
 	if bv.Summary.Timestamp.After(av.Summary.Timestamp) {
 		warning += reversedChronologyWarning()
@@ -322,6 +332,7 @@ func handleCompareFormat(w http.ResponseWriter, r *http.Request, root, repo stri
 	}
 	data := comparePageData{
 		EncodedRepo: repo,
+		Language:    exportLanguageFromRequest(r.URL.Query().Get("lang"), r.Header.Get("Accept-Language")),
 		RepoName:    name,
 		Before:      bv.Summary,
 		After:       av.Summary,
@@ -355,38 +366,57 @@ func handleCompareFormat(w http.ResponseWriter, r *http.Request, root, repo stri
 			http.Error(w, "failed to load comparison script", http.StatusInternalServerError)
 			return
 		}
-		data.Static, data.InlineCSS, data.InlineJS = true, template.CSS(css), template.JS(string(actions)+"\n"+string(compareJS))
+		languageJS, err := assets.ReadFile("static/language.js")
+		if err != nil {
+			http.Error(w, "failed to load language script", http.StatusInternalServerError)
+			return
+		}
+		data.Static, data.InlineCSS, data.InlineJS = true, template.CSS(css), template.JS(string(languageJS)+"\n"+string(actions)+"\n"+string(compareJS))
 	}
 	renderTemplate(w, "compare.html", data)
 }
 
 func compareMarkdown(data comparePageData) string {
+	label := func(en string) string {
+		if zh := comparisonLabels[en]; data.Language != exportLanguageEnglish && zh != "" {
+			return zh
+		}
+		return en
+	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# 会话对比\n\n- 仓库：%s\n- 审核前：%s（%s）\n- 审核后：%s（%s）\n", data.RepoName, data.Before.SessionID, formatTime(data.Before.Timestamp), data.After.SessionID, formatTime(data.After.Timestamp)) // allow-non-english: preserve enhanced Chinese user-facing text
+	fmt.Fprintf(&b, "# %s\n\n- %s: %s\n- %s: %s (%s)\n- %s: %s (%s)\n", label("Session comparison"), label("Repository"), data.RepoName,
+		label("Before review"), data.Before.SessionID, formatTime(data.Before.Timestamp), label("After review"), data.After.SessionID, formatTime(data.After.Timestamp))
 	if data.Warning != "" {
-		fmt.Fprintf(&b, "\n> 注意：%s\n", data.Warning) // allow-non-english: preserve enhanced Chinese user-facing text
+		fmt.Fprintf(&b, "\n> %s: %s\n", label("Notice"), strings.TrimSpace(data.markdownWarning()))
 	}
-	fmt.Fprintf(&b, "\n## 结果概览\n\n| 状态 | 数量 |\n| --- | ---: |\n") // allow-non-english: preserve enhanced Chinese user-facing text
+	fmt.Fprintf(&b, "\n## %s\n\n| %s | %s |\n| --- | ---: |\n", label("Results overview"), label("Status"), label("Count"))
 	for _, bucket := range data.Buckets {
-		fmt.Fprintf(&b, "| %s | %d |\n", bucket.Title, len(bucket.Findings))
+		fmt.Fprintf(&b, "| %s | %d |\n", label(bucket.Title), len(bucket.Findings))
 	}
 	for _, bucket := range data.Buckets {
-		fmt.Fprintf(&b, "\n## %s（%d）\n", bucket.Title, len(bucket.Findings)) // allow-non-english: preserve enhanced Chinese user-facing text
+		fmt.Fprintf(&b, "\n## %s (%d)\n", label(bucket.Title), len(bucket.Findings))
 		if len(bucket.Findings) == 0 {
-			b.WriteString("\n当前分类没有问题。\n") // allow-non-english: preserve enhanced Chinese user-facing text
+			fmt.Fprintf(&b, "\n%s\n", label("No findings in this category."))
 			continue
 		}
 		for _, finding := range bucket.Findings {
-			fmt.Fprintf(&b, "\n### %s:%d-%d\n\n- 类别：%s\n- 严重程度：%s\n", finding.Path, finding.StartLine, finding.EndLine, finding.Category, finding.Severity) // allow-non-english: preserve enhanced Chinese user-facing text
-			if bucket.Title == "New" || bucket.Title == "Persisting" {
-				fmt.Fprintf(&b, "- 处理建议：%s\n", fixPriority(finding)) // allow-non-english: preserve enhanced Chinese user-facing text
+			category, severity := finding.Category, finding.Severity
+			if data.Language != exportLanguageEnglish {
+				category, severity = categoryLabel(category), severityLabel(severity)
 			}
-			fmt.Fprintf(&b, "\n%s\n", finding.Content)
+			fmt.Fprintf(&b, "\n### %s:%d-%d\n\n- %s: %s\n- %s: %s\n", finding.Path, finding.StartLine, finding.EndLine, label("Category"), category, label("Severity"), severity)
+			if bucket.Title == "New" || bucket.Title == "Persisting" {
+				fmt.Fprintf(&b, "- %s: %s\n", label("Recommendation"), label(fixPriority(finding)))
+			}
+			fmt.Fprintf(&b, "\n%s\n", findingText(finding.Content, finding.ContentEN, data.Language))
+			if pending := findingText(finding.PendingConfirmation, finding.PendingConfirmationEN, data.Language); pending != "" {
+				fmt.Fprintf(&b, "\n%s: %s\n", label("Pending confirmation"), pending)
+			}
 			if finding.ExistingCode != "" {
-				fmt.Fprintf(&b, "\n现有代码：\n\n```\n%s\n```\n", finding.ExistingCode) // allow-non-english: preserve enhanced Chinese user-facing text
+				fmt.Fprintf(&b, "\n%s:\n\n%s", label("Existing code"), markdownBlock(finding.ExistingCode))
 			}
 			if finding.SuggestionCode != "" {
-				fmt.Fprintf(&b, "\n建议修改：\n\n```\n%s\n```\n", finding.SuggestionCode) // allow-non-english: preserve enhanced Chinese user-facing text
+				fmt.Fprintf(&b, "\n%s:\n\n%s", label("Suggested change"), markdownBlock(finding.SuggestionCode))
 			}
 		}
 	}

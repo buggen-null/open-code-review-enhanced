@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -477,6 +478,197 @@ func TestTaskModelFollowsRecordedSession(t *testing.T) {
 	}
 }
 
+func TestChainReportCollapsedAndBilingual(t *testing.T) {
+	flow := model.CallChain{
+		Name: "Order <entry>", NameZH: "\u4e0b\u5355 <entry>", Status: "unverified", Covered: []string{"web/a.ts"},
+		Conclusion: "Route unknown", ConclusionZH: "\u8def\u7531\u672a\u77e5",
+		Gap:    &model.ChainGap{Kind: "runtime", SearchText: "sendOrder", NextStep: "Check <route>", NextStepZH: "\u68c0\u67e5 <route>"},
+		Steps:  []model.CallStep{{Path: "web/a.ts", Line: 9, Action: "Send", ActionZH: "\u53d1\u9001", Quote: "sendOrder(a < b)", Via: "/order"}},
+		Checks: map[string]string{"contracts": "Matched", "state": "Single language"}, ChecksZH: map[string]string{"contracts": "\u4e00\u81f4"},
+	}
+	line := func() string {
+		raw, _ := json.Marshal(flow)
+		record, _ := json.Marshal(map[string]any{"type": "tool_call", "tool_name": model.ChainTool, "ok": true, "arguments": string(raw)})
+		return string(record)
+	}
+	first := line()
+	flow = model.CallChain{Name: "Old flow", Status: "issue", Covered: []string{"api/b.go"}, Steps: []model.CallStep{{Path: "api/b.go", Line: 7}}, Checks: map[string]string{"state": "Legacy check"}}
+	root := sessionFixture(t, `{"type":"session_start","joint_projects":["web","api"]}`, first, line(), fixtureEnd)
+	for _, lang := range []string{"", "zh-CN", "en"} {
+		var out strings.Builder
+		if lang == "" {
+			w := httptest.NewRecorder()
+			handleSession(w, httptest.NewRequest("GET", "/r/repo/sess1", nil), root, "repo", "sess1")
+			out.WriteString(w.Body.String())
+		} else if err := ExportSessionWithLanguage(&out, root, "repo", "sess1", lang); err != nil {
+			t.Fatal(err)
+		}
+		if lang != "" && !strings.Contains(out.String(), `<html lang="`+lang+`">`) {
+			t.Fatalf("wrong export language %q", lang)
+		}
+		_, report, found := strings.Cut(out.String(), `<details class="token-summary chain-report" id="call-chains">`)
+		summary, body, _ := strings.Cut(report, "</summary>")
+		if !found || !strings.Contains(summary, "</strong> 2") || !strings.Contains(summary, "</strong> 1") || strings.Count(body, `<details class="chain-flow">`) != 2 {
+			t.Fatalf("missing collapsed report, counts or flows for %q", lang)
+		}
+		for _, want := range []string{
+			`lang="en">Order &lt;entry&gt;`, `lang="zh-CN">` + "\u4e0b\u5355 &lt;entry&gt;", "Route unknown", "\u8def\u7531\u672a\u77e5", "Check &lt;route&gt;", "\u68c0\u67e5 &lt;route&gt;",
+			"Send", "\u53d1\u9001", "Matched", "\u4e00\u81f4", "<code>web/a.ts:9</code>", "<code>/order</code>", "<code>sendOrder(a &lt; b)</code>", "<code>sendOrder</code>",
+			"data-chain-original>Single language", "data-chain-original>Old flow", "data-chain-original>Legacy check",
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("language %q: missing %q", lang, want)
+			}
+		}
+	}
+}
+
+func TestChainFollowUpCountsAndHistory(t *testing.T) {
+	r := &chainReport{Projects: []string{"web", "api"}}
+	flow := model.CallChain{Name: "orders", Status: "unverified", Covered: []string{"web/a.ts"}, Steps: []model.CallStep{{Path: "web/a.ts", Line: 1}}}
+	add := func(name string, ok bool) {
+		raw, _ := json.Marshal(flow)
+		r.read("tool_call", map[string]any{"tool_name": name, "ok": ok, "arguments": string(raw)})
+	}
+	manifest := &session.RunManifest{TerminalState: session.StateComplete, Coverage: session.Coverage{Selected: []session.CoverageItem{{Path: "web/a.ts"}}}}
+	for i, kind := range model.ChainGapKinds {
+		flow.Steps[0].Line = i + 1
+		flow.Gap = nil
+		add(model.ChainTool, true)
+		add(model.ChainTool, true)
+		flow.Gap = &model.ChainGap{SearchText: "sendOrder", Kind: kind, NextStep: "check <route>"}
+		add(model.ChainGapTool, true)
+		add(model.ChainGapTool, true)
+	}
+	flow.Steps[0].Previous = true
+	flow.Gap = nil
+	add(model.ChainTool, true)
+	flow.Gap = &model.ChainGap{Kind: "source"}
+	add(model.ChainGapTool, false)
+	r.finish(manifest)
+	if !r.Incomplete || len(r.Flows) != 4 || r.Unverified != 4 || len(r.Missing) != 0 || len(r.GapCounts) != 4 {
+		t.Fatalf("inconsistent summary: %+v", r)
+	}
+	for _, kind := range []string{"source", "external", "runtime", "unclassified"} {
+		if r.GapCounts[kind] != 1 || !strings.Contains(r.Notice, chainLabel(kind)) {
+			t.Fatal(kind, r.Notice)
+		}
+	}
+	rr := httptest.NewRecorder()
+	renderTemplate(rr, "session.html", sessionPageData{Session: &ViewSession{Chains: r}})
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "check &lt;route&gt;") || !strings.Contains(rr.Body.String(), "sendOrder") {
+		t.Fatal("missing or unescaped follow-up details")
+	}
+	flow.Gap, flow.Status = nil, "issue"
+	flow.Steps = append(flow.Steps, model.CallStep{Path: "api/b.go", Line: 7})
+	add(model.ChainTool, true)
+	add(model.ChainTool, true)
+	r.finish(manifest)
+	if !r.Incomplete || r.Unverified != 3 || r.GapCounts["unclassified"] != 0 || len(r.Flows) != 4 {
+		t.Fatal("resolved unrelated evidence", r)
+	}
+	flow.Steps[0].Previous = false
+	for i := 1; i <= 3; i++ {
+		flow.Steps[0].Line = i
+		add(model.ChainTool, true)
+	}
+	r.finish(manifest)
+	if r.Incomplete || r.Unverified != 0 || r.Notice != "" || len(r.Flows) != 4 {
+		t.Fatal("validated follow-up did not clear gaps", r)
+	}
+}
+
+func TestJointReviewPendingChainsAndBilingualFindings(t *testing.T) {
+	lines := []string{`{"type":"session_start","sessionId":"sess1","cwd":"/demo","joint_projects":["web","api","events"]}`}
+	add := func(rec map[string]any) {
+		raw, err := json.Marshal(rec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines = append(lines, string(raw))
+	}
+	m := session.RunManifest{SchemaVersion: session.ManifestSchemaVersion, TerminalState: session.StateComplete}
+	for i := range 74 {
+		m.Coverage.Selected = append(m.Coverage.Selected, session.CoverageItem{Path: fmt.Sprintf("web/%d.ts", i)})
+	}
+	m.Coverage.Completed = m.Coverage.Selected
+	m.Coverage.Excluded = make([]session.ExcludedItem, 3)
+	for i := range 206 {
+		path := m.Coverage.Selected[i%74].Path
+		flow := model.CallChain{Name: fmt.Sprintf("flow %d", i), Status: "verified", Covered: []string{path}, Steps: []model.CallStep{{Path: path, Line: i + 1}, {Path: "api/b.go", Line: 2}, {Path: "events/c.go", Line: 3}}}
+		if i < 46 {
+			flow.Status = "unverified"
+			kind := "runtime"
+			if i < 4 {
+				kind = "source"
+			} else if i < 18 {
+				kind = "external"
+			}
+			flow.Gap = &model.ChainGap{Kind: kind}
+		}
+		raw, _ := json.Marshal(flow)
+		add(map[string]any{"type": "tool_call", "tool_name": model.ChainTool, "ok": true, "arguments": string(raw)})
+	}
+	cm := model.LlmComment{Path: "web/0.ts", Content: "\u9000\u6b3e <sku>", ContentEN: "Refund <sku>", PendingConfirmation: "\u786e\u8ba4", PendingConfirmationEN: "Confirm gift", ExistingCode: "getCode()", SuggestionCode: "isGift()", Severity: "medium"}
+	add(map[string]any{"type": "review_item_done", "filePath": cm.Path, "comments": []model.LlmComment{cm}})
+	add(map[string]any{"type": "session_end", "run_manifest": m})
+	root := sessionFixture(t, lines...)
+	view, err := LoadSession(root, "repo", "sess1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.Summary.TerminalState != "complete" || view.Summary.CompletedCount != 74 || view.Chains.State != "pending" || len(view.Chains.Flows) != 206 || view.Chains.Unverified != 46 || view.Chains.Excluded != 3 || !reflect.DeepEqual(view.Chains.GapCounts, map[string]int{"source": 4, "runtime": 28, "external": 14}) {
+		t.Fatalf("incorrect review or chain status: %s %+v", view.Summary.TerminalState, view.Summary.ChainStatus)
+	}
+	cm.ID = "1"
+	if got := toLlmComments(view.Comments); len(got) != 1 || !reflect.DeepEqual(got[0], cm) {
+		t.Fatalf("changed finding: %+v", got)
+	}
+	progress := httptest.NewRecorder()
+	handleSessionProgress(progress, httptest.NewRequest("GET", "/", nil), root, "repo", "sess1")
+	var data map[string]any
+	if json.Unmarshal(progress.Body.Bytes(), &data) != nil || data["state"] != "complete" || data["chain_state"] != "pending" || data["unverified"] != float64(46) || data["findings"] != float64(1) {
+		t.Fatal(progress.Body.String())
+	}
+	list := httptest.NewRecorder()
+	handleSessions(list, httptest.NewRequest("GET", "/r/repo", nil), root, "repo")
+	if !strings.Contains(list.Body.String(), "sess1#call-chains") || !strings.Contains(list.Body.String(), view.Chains.Label()+" 46") {
+		t.Fatal("chain status missing from list")
+	}
+	for _, lang := range []string{"zh-CN", "en"} {
+		var out strings.Builder
+		if err := ExportSessionWithLanguage(&out, root, "repo", "sess1", lang); err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{`lang="zh-CN">` + "\u9000\u6b3e &lt;sku&gt;", `lang="en">Refund &lt;sku&gt;`, `lang="en">Confirm gift`, `getCode()`, `isGift()`, `chain-pending`} {
+			if !strings.Contains(out.String(), want) {
+				t.Errorf("missing %s in %s", want, lang)
+			}
+		}
+		if strings.Count(out.String(), `class="comment-card"`) != 1 {
+			t.Error("duplicated finding")
+		}
+		out.Reset()
+		if err := ExportSessionMarkdownWithLanguage(&out, root, "repo", "sess1", lang); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(out.String(), cm.ContentEN) != (lang == "en") || strings.Contains(out.String(), cm.Content) != (lang == "zh-CN") || strings.Contains(out.String(), cm.PendingConfirmationEN) != (lang == "en") {
+			t.Fatal("wrong markdown language")
+		}
+		request := httptest.NewRequest("GET", "/?before=sess1&after=sess1&lang="+lang, nil)
+		md := httptest.NewRecorder()
+		handleCompareFormat(md, request, root, "repo", false, true)
+		if text := md.Body.String(); strings.Contains(text, cm.ContentEN) != (lang == "en") || strings.Contains(text, cm.Content) != (lang == "zh-CN") || strings.Contains(text, cm.PendingConfirmationEN) != (lang == "en") || !strings.Contains(text, cm.SuggestionCode) {
+			t.Fatalf("wrong comparison language: %s", text)
+		}
+		html := httptest.NewRecorder()
+		handleCompareFormat(html, request, root, "repo", true, false)
+		if text := html.Body.String(); !strings.Contains(text, `<html lang="`+lang+`">`) || !strings.Contains(text, "window.ocrT") || !strings.Contains(text, "Confirm gift") || !strings.Contains(text, ">ID 1</span>") {
+			t.Fatal("missing localized comparison HTML")
+		}
+	}
+}
+
 func TestJointChainSessionAndStatus(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("OCR_HOME", dir)
@@ -539,7 +731,8 @@ func TestJointChainSessionAndStatus(t *testing.T) {
 			t.Fatalf("invalid report %s %+v %v", status, view.Chains, err)
 		}
 		summary, err := peekSession(file)
-		wantIncomplete := !complete && status != "failed"
+		pending := status == "unverified" || status == "unrelated"
+		wantIncomplete := !complete && !pending && status != "failed"
 		if err != nil || summary.TerminalState != view.Summary.TerminalState || (summary.TerminalState == "incomplete") != wantIncomplete {
 			t.Fatal("inconsistent chain status", summary.TerminalState, view.Summary.TerminalState, err)
 		}
@@ -556,7 +749,32 @@ func TestJointChainSessionAndStatus(t *testing.T) {
 		if wantIncomplete && (q.items[0].Error == chainNotice || q.items[0].Error == "" || q.items[0].Error != view.Chains.Notice) {
 			t.Fatalf("missing reason for %s: %s", status, q.items[0].Error)
 		}
+		if pending {
+			chains := summary.ChainStatus
+			if summary.TerminalState != "complete" || chains == nil || chains.State != "pending" || chains.Unverified != 1 || chains.Notice == "" || q.items[0].Status != "success" || q.items[0].Error != "" || !reflect.DeepEqual(q.items[0].ChainStatus, chains) {
+				t.Fatalf("unexpected pending outcome for %s: %+v %+v", status, chains, q.items[0])
+			}
+			if !strings.Contains(rr.Body.String(), `meta-status status-complete`) || !strings.Contains(rr.Body.String(), `status-pill chain-pending`) || strings.Contains(rr.Body.String(), incompleteLabel) {
+				t.Fatal("review completion must be distinct from pending verification")
+			}
+			w := httptest.NewRecorder()
+			handleReviewSubmissions(w, httptest.NewRequest("GET", "/tasks", nil), q)
+			for _, want := range []string{chains.Label(), chains.Notice, "session/" + id + "#call-chains", "submit?project="} {
+				if !strings.Contains(w.Body.String(), want) {
+					t.Fatalf("missing pending task detail %q", want)
+				}
+			}
+			old := item
+			old.Status, old.SessionID, old.Error = "incomplete", id, chains.Notice
+			old.restoreSessionDetails()
+			if old.Status != "success" || old.Error != "" || !reflect.DeepEqual(old.ChainStatus, chains) {
+				t.Fatalf("categorized historical notice was not restored: %+v", old)
+			}
+		}
 		if status == "missing" || status == "omitted" {
+			if !strings.Contains(rr.Body.String(), "meta-status status-complete") || summary.TerminalState != "incomplete" {
+				t.Fatal("missing chain evidence changed the file review outcome")
+			}
 			want := map[string]string{"missing": "web/a.ts", "omitted": "billing"}[status]
 			w := httptest.NewRecorder()
 			handleReviewSubmissions(w, httptest.NewRequest("GET", "/tasks", nil), q)
@@ -570,6 +788,24 @@ func TestJointChainSessionAndStatus(t *testing.T) {
 			old.restoreSessionDetails()
 			if old.Status != q.items[0].Status || old.Error != q.items[0].Error || old.ProfileLabel != "historical" {
 				t.Fatalf("inconsistent historical task for %s: %+v", status, old)
+			}
+		}
+		if status == "unverified" {
+			old := item
+			old.Status, old.SessionID, old.Error = "incomplete", id, "未验证链路 68" // allow-non-english: historical viewer summary
+			old.restoreSessionDetails()
+			if old.Status != "success" || old.Error != "" || old.ChainStatus == nil || !strings.Contains(old.ChainStatus.Notice, chainLabel("unclassified")) {
+				t.Fatalf("unexpected legacy gap update: %s", old.Error)
+			}
+			old.Status, old.ChainStatus, old.Error = "incomplete", nil, "未验证链路 1 · 缺少跨项目调用证据，无法确认上下游是否一致。" // allow-non-english: historical viewer summary
+			old.restoreSessionDetails()
+			if old.Status != "success" || old.Error != "" || !reflect.DeepEqual(old.ChainStatus, summary.ChainStatus) {
+				t.Fatal("lost legacy pending cross-project trace")
+			}
+			old.Status, old.ChainStatus, old.Error = "incomplete", nil, "review timed out"
+			old.restoreSessionDetails()
+			if old.Status != "incomplete" || old.ChainStatus != nil || old.Error != "review timed out" {
+				t.Fatal("overwrote an unrelated failure")
 			}
 		}
 		if status == "failed" && (summary.TerminalState != "failed" || q.items[0].Status != "failed" || q.items[0].Error != "execution failed") {

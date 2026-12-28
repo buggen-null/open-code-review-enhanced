@@ -328,6 +328,11 @@ func languageInstruction(lang string) string {
 	return "\n\nAlways respond in " + resolveLang(lang) + ". Use this language consistently for all explanatory text and fields; do not switch languages between findings. Preserve source code, identifiers, file paths, and literals as needed."
 }
 
+// ReplaceLanguageInstruction overrides the default directive for a single message.
+func ReplaceLanguageInstruction(content, lang, instruction string) string {
+	return strings.TrimSuffix(content, languageInstruction(lang)) + "\n\n" + instruction
+}
+
 func (t *Template) Validate() error {
 	if t.MaxTokens <= 0 {
 		return fmt.Errorf("max_tokens must be positive")

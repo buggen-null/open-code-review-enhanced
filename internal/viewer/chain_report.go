@@ -13,38 +13,25 @@ import (
 	"github.com/alibaba/open-code-review/internal/session"
 )
 
+// Task history and session lists only need the outcome, not the full trace.
+type chainStatus struct {
+	State      string `json:"state"`
+	Unverified int    `json:"unverified,omitempty"`
+	Notice     string `json:"notice,omitempty"`
+}
+
 type chainReport struct {
+	chainStatus
 	Flows           []model.CallChain
 	Missing         []string
 	Incomplete      bool
 	CrossProject    bool
-	Unverified      int
+	GapCounts       map[string]int
 	Projects        []string
 	MissingProjects []string
 	Selected        int
 	Excluded        int
 	Invalid         bool
-	Notice          string
-}
-
-// A matching name alone cannot disambiguate flows in concurrent review groups.
-func resolvesChain(next, gap model.CallChain) bool {
-	if gap.Status != "unverified" || strings.TrimSpace(gap.Name) == "" || next.Name != gap.Name {
-		return false
-	}
-	for _, file := range gap.Covered {
-		if !slices.Contains(next.Covered, file) {
-			return false
-		}
-	}
-	for _, old := range gap.Steps {
-		if !slices.ContainsFunc(next.Steps, func(step model.CallStep) bool {
-			return old.Path == step.Path && old.Line == step.Line && old.Previous == step.Previous
-		}) {
-			return false
-		}
-	}
-	return true
 }
 
 func (r *chainReport) add(raw string) {
@@ -56,28 +43,48 @@ func (r *chainReport) add(raw string) {
 	switch flow.Status {
 	case "verified", "issue":
 		r.CrossProject = true
-		if r.Unverified > 0 {
-			before := len(r.Flows)
-			r.Flows = slices.DeleteFunc(r.Flows, func(gap model.CallChain) bool { return resolvesChain(flow, gap) })
-			r.Unverified -= before - len(r.Flows)
-		}
-	case "local":
-	case "unverified":
-		r.Unverified++
+		r.Flows = slices.DeleteFunc(r.Flows, func(gap model.CallChain) bool {
+			return gap.Status == "unverified" && flow.IncludesEvidence(gap)
+		})
+	case "local", "unverified":
 	default:
 		r.Invalid = true
 		return
+	}
+	for i, old := range r.Flows {
+		if flow.SameTrace(old) {
+			if old.Gap == nil || flow.Gap != nil {
+				r.Flows[i] = flow
+			}
+			return
+		}
 	}
 	r.Flows = append(r.Flows, flow)
 }
 
 func (r *chainReport) finish(m *session.RunManifest) {
 	r.Missing, r.MissingProjects = nil, nil
+	r.Unverified, r.Notice = 0, ""
+	r.GapCounts = make(map[string]int)
 	covered := make(map[string]bool)
 	seen := make(map[string]bool)
+	tracedAcrossProjects := r.CrossProject
 	for _, flow := range r.Flows {
+		if flow.Status == "unverified" {
+			r.Unverified++
+			kind := "unclassified"
+			if flow.Gap != nil && slices.Contains(model.ChainGapKinds, flow.Gap.Kind) {
+				kind = flow.Gap.Kind
+			}
+			r.GapCounts[kind]++
+		}
+		var previousProject string
 		for _, step := range flow.Steps {
 			project, _, _ := strings.Cut(step.Path, "/")
+			if flow.Status == "unverified" && previousProject != "" && project != "" && previousProject != project {
+				tracedAcrossProjects = true
+			}
+			previousProject = project
 			seen[project] = true
 		}
 		for _, file := range flow.Covered {
@@ -98,9 +105,18 @@ func (r *chainReport) finish(m *session.RunManifest) {
 		r.Selected = len(m.Coverage.Selected)
 		r.Excluded = len(m.Coverage.Excluded)
 	}
-	r.Incomplete = r.Invalid || !r.CrossProject || r.Selected == 0 || len(r.MissingProjects) > 0 ||
-		len(r.Missing) > 0 || r.Unverified > 0 || m == nil || m.TerminalState != session.StateComplete ||
-		m.RunFailure != nil || len(m.Coverage.Waived) > 0 || len(m.Coverage.Failed) > 0
+	// A cited cross-project trace can cover a change without proving its contract.
+	switch {
+	case r.Invalid || !tracedAcrossProjects || r.Selected == 0 || len(r.MissingProjects) > 0 ||
+		len(r.Missing) > 0 || m == nil || m.TerminalState != session.StateComplete ||
+		m.RunFailure != nil || len(m.Coverage.Waived) > 0 || len(m.Coverage.Failed) > 0:
+		r.State = "incomplete"
+	case r.Unverified > 0:
+		r.State = "pending"
+	default:
+		r.State = "complete"
+	}
+	r.Incomplete = r.State != "complete"
 	if r.Incomplete {
 		r.Notice = r.gapNotice(m)
 	}
@@ -118,7 +134,7 @@ func (r *chainReport) read(typ string, rec map[string]any) *chainReport {
 			}
 		}
 	}
-	if r != nil && typ == "tool_call" && rec["tool_name"] == model.ChainTool && rec["ok"] == true {
+	if r != nil && typ == "tool_call" && (rec["tool_name"] == model.ChainTool || rec["tool_name"] == model.ChainGapTool) && rec["ok"] == true {
 		raw, _ := rec["arguments"].(string)
 		r.add(raw)
 	}
@@ -130,14 +146,15 @@ func (r *chainReport) apply(summary *SessionSummary) {
 		return
 	}
 	r.finish(summary.RunManifest)
-	summary.chainGap = r.Notice
-	if r.Incomplete && summary.RunManifest != nil && summary.RunManifest.RunFailure == nil && summary.RunManifest.TerminalState != session.StateFailed {
+	summary.jointProjects = r.Projects
+	status := r.chainStatus
+	summary.ChainStatus = &status
+	if r.State == "incomplete" && summary.RunManifest != nil && summary.RunManifest.RunFailure == nil && summary.RunManifest.TerminalState != session.StateFailed {
 		summary.TerminalState = "incomplete"
 	}
-	summary.chainsVerified = !r.Incomplete
 }
 
-// Only revisit the generic notice written by older viewers. Timeouts, failures
+// Only revisit known chain notices written by older viewers. Timeouts, failures
 // and explicit cancellation have their own lifecycle and must be preserved.
 func (item *ReviewSubmission) restoreSessionDetails() {
 	if item.SessionID == "" {
@@ -146,7 +163,7 @@ func (item *ReviewSubmission) restoreSessionDetails() {
 	if item.ProfileLabel == "" {
 		item.readSessionModel()
 	}
-	if len(item.Projects) == 0 || item.Status != "incomplete" || item.Error != chainNotice {
+	if len(item.Projects) == 0 || item.ChainStatus != nil || (item.Status != "incomplete" && item.Status != "success") {
 		return
 	}
 	file, err := session.SessionFilePath(item.RepoDir, item.SessionID)
@@ -157,32 +174,41 @@ func (item *ReviewSubmission) restoreSessionDetails() {
 	if err != nil || s.Aborted || s.Running || s.SessionID != item.SessionID || filepath.Clean(s.CWD) != filepath.Clean(item.RepoDir) || s.RunManifest == nil || s.RunManifest.RunFailure != nil {
 		return
 	}
-	if s.chainsVerified {
+	if s.ChainStatus == nil || (item.Status == "incomplete" && !legacyChainNotice(item.Error) && item.Error != s.ChainStatus.Notice) {
+		return
+	}
+	item.ChainStatus = s.ChainStatus
+	if item.Status == "success" {
+		return
+	}
+	if s.TerminalState == "complete" {
 		item.Status, item.Error = "success", ""
-	} else if s.TerminalState == "incomplete" && s.chainGap != "" {
-		item.Error = s.chainGap
+	} else if s.TerminalState == "incomplete" && s.ChainStatus.Notice != "" {
+		item.Error = s.ChainStatus.Notice
 	}
 }
 
 func (q *reviewQueue) finish(item ReviewSubmission, id string, success bool, fallback string) {
+	var chains *chainStatus
 	if len(item.Projects) > 0 {
 		var summary SessionSummary
 		file, err := session.SessionFilePath(item.RepoDir, id)
 		if err == nil {
 			summary, err = peekSession(file)
 		}
-		if success && (err != nil || !summary.chainsVerified) || summary.TerminalState == "incomplete" {
-			notice := summary.chainGap
-			if err != nil || notice == "" {
-				notice = chainUnavailable
+		chains = summary.ChainStatus
+		if success && (err != nil || chains == nil || chains.State == "incomplete") {
+			notice := chainUnavailable
+			if err == nil && chains != nil && chains.Notice != "" {
+				notice = chains.Notice
 			}
-			q.update(item.ID, "incomplete", id, notice)
+			q.updateWithChains(item.ID, "incomplete", id, notice, chains)
 			return
 		}
 	}
 	if !success {
-		q.update(item.ID, "failed", id, reviewSessionFailureMessage(item.RepoDir, id, fallback))
+		q.updateWithChains(item.ID, "failed", id, reviewSessionFailureMessage(item.RepoDir, id, fallback), chains)
 		return
 	}
-	q.update(item.ID, "success", id, reviewSessionNotice(item.RepoDir, id))
+	q.updateWithChains(item.ID, "success", id, reviewSessionNotice(item.RepoDir, id), chains)
 }

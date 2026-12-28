@@ -136,6 +136,8 @@ func parseCommentsInner(args map[string]any, defaultPath string) ([]model.LlmCom
 		if content, ok := obj["content"].(string); ok {
 			cm.Content = content
 		}
+		cm.ContentEN, _ = obj["content_en"].(string)
+		cm.PendingConfirmationEN, _ = obj["pending_confirmation_en"].(string)
 		if suggestion, ok := obj["suggestion_code"].(string); ok {
 			cm.SuggestionCode = suggestion
 		}

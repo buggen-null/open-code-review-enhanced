@@ -174,7 +174,7 @@ func handleSessionExport(w http.ResponseWriter, r *http.Request, root, repo, id,
 	case "sarif":
 		results := make([]map[string]any, 0, len(vs.Comments))
 		for _, c := range vs.Comments {
-			results = append(results, map[string]any{"ruleId": c.ID, "level": c.Severity, "message": map[string]string{"text": c.Content}, "locations": []any{map[string]any{"physicalLocation": map[string]any{"artifactLocation": map[string]string{"uri": c.FilePath}, "region": map[string]int{"startLine": c.StartLine, "endLine": c.EndLine}}}}})
+			results = append(results, map[string]any{"ruleId": c.ID, "level": c.Severity, "message": map[string]string{"text": findingText(c.Content, c.ContentEN, language)}, "locations": []any{map[string]any{"physicalLocation": map[string]any{"artifactLocation": map[string]string{"uri": c.FilePath}, "region": map[string]int{"startLine": c.StartLine, "endLine": c.EndLine}}}}})
 		}
 		payload := map[string]any{"version": "2.1.0", "$schema": "https://json.schemastore.org/sarif-2.1.0.json", "runs": []any{map[string]any{"tool": map[string]any{"driver": map[string]string{"name": "open-code-review"}}, "results": results}}}
 		if err := json.NewEncoder(&out).Encode(payload); err != nil {

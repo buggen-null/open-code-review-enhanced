@@ -45,8 +45,8 @@ function element(dataset = {}) {
     return {
         dataset, hidden: false, textContent: '', children: [],
         classList: { toggle() {} },
-        addEventListener(type, handler) { handlers[type] = handler; },
-        fire(type = 'click') { handlers[type]?.(); },
+        addEventListener(type, handler) { (handlers[type] ??= []).push(handler); },
+        fire(type = 'click') { handlers[type]?.forEach(handler => handler()); },
         setAttribute(name, value) { attrs[name] = value; },
         getAttribute(name) { return attrs[name]; },
         contains() { return false; },
@@ -57,7 +57,7 @@ function element(dataset = {}) {
     };
 }
 
-function page({ storage = new Map(), path = '/r/repo/s1', total = 3, unavailable = false } = {}) {
+function page({ storage = new Map(), path = '/r/repo/s1', total = 3, unavailable = false, locale } = {}) {
     const filters = [];
     for (const [kind, values] of Object.entries({ severity: ['all', 'high', 'low'], category: ['all', 'bug', 'security'], mark: ['all', 'fixed', 'ignored', 'unmarked'] })) {
         for (const value of values) filters.push(element({ filterKind: kind, filterValue: value }));
@@ -82,6 +82,8 @@ function page({ storage = new Map(), path = '/r/repo/s1', total = 3, unavailable
     const controls = Object.fromEntries(['hide-marked', 'marks-count', 'clear-all-marks', 'comment-search', 'comment-filter-empty'].map(key => [`[data-${key}]`, element()]));
     const counts = Object.fromEntries(['all', 'fixed', 'ignored', 'unmarked'].map(key => [key, element()]));
     const pager = element();
+    const summary = element();
+    pager.querySelector = selector => selector === '[data-pagination-summary]' ? summary : null;
     const numbers = element();
     const document = {
         documentElement: { lang: 'en' },
@@ -98,11 +100,27 @@ function page({ storage = new Map(), path = '/r/repo/s1', total = 3, unavailable
         setItem(key, value) { if (unavailable) throw Error('storage disabled'); storage.set(key, value); },
         removeItem(key) { if (unavailable) throw Error('storage disabled'); storage.delete(key); },
     } };
+    if (locale) {
+        storage.set('ocr-viewer-language', locale);
+        controls['[data-language-switch]'] = element();
+        document.addEventListener = () => {};
+        document.createTreeWalker = () => ({nextNode: () => false});
+        context.NodeFilter = {};
+        context.MutationObserver = class { observe() {} };
+        runInNewContext(languageSource, context);
+        context.ocrT = context.window.ocrT;
+        context.ocrFormatPage = context.window.ocrFormatPage;
+    }
     runInNewContext(pagerSource, context);
     context.ocrPager = context.window.ocrPager;
     runInNewContext(source, context);
     return {
-        cards, counts, controls, storage, group, groupCount, numbers,
+        cards, counts, controls, storage, group, groupCount, numbers, summary,
+        changeLanguage(value) {
+            const select = controls['[data-language-switch]'];
+            select.value = value;
+            select.fire('change');
+        },
         filter(kind, value) { const button = filters.find(f => f.dataset.filterKind === kind && f.dataset.filterValue === value); button.fire(); return button; },
         mark(index, value) { buttons.find(b => b.closest() === cards[index] && b.dataset.setMark === value).fire(); },
         visible() { return cards.filter(c => !c.hidden).map(c => c.dataset.markId); },
@@ -180,10 +198,32 @@ test('mark filters refresh the production pager and file-group counts', () => {
     p.filter('mark', 'ignored');
     assert.deepEqual(p.visible(), ['12']);
     assert.equal(p.numbers.children.length, 1);
-    assert.equal(p.groupCount.textContent, '1 findings');
+    assert.equal(p.groupCount.textContent, '1 finding');
     p.mark(12, '');
     assert.equal(p.group.hidden, true);
     assert.equal(p.controls['[data-comment-filter-empty]'].hidden, false);
+});
+
+test('switching languages preserves the findings page, active filter, collapsed group and marks', () => {
+    const p = page({total: 13, locale: 'en'});
+    p.controls['[data-hide-marked]'].checked = false;
+    p.controls['[data-hide-marked]'].fire('change');
+    p.mark(12, 'fixed');
+    const filter = p.filter('category', 'bug');
+    p.numbers.children[1].fire();
+    p.group.open = false;
+    for (const locale of ['zh-CN', 'en', 'zh-CN']) {
+        p.changeLanguage(locale);
+        const en = locale === 'en';
+        assert.deepEqual(p.visible(), ['11', '12']);
+        assert.equal(filter.getAttribute('aria-pressed'), 'true');
+        assert.equal(p.group.open, false);
+        assert.equal(p.groupCount.textContent, en ? '2 findings' : '2 \u6761\u95ee\u9898');
+        assert.equal(p.cards[12].chip.textContent, en ? 'Fixed' : '\u5df2\u4fee\u590d');
+        assert.equal(p.summary.textContent, en ? '12 items · Page 2 of 2' : '12 \u6761\u8bb0\u5f55 · \u7b2c 2/2 \u9875');
+        assert.equal(p.numbers.children[1].getAttribute('aria-label'), en ? 'Page 2' : '\u7b2c 2 \u9875');
+        assert.equal(p.controls['[data-marks-count]'].textContent, en ? 'Marked 1 · Hidden 0' : '\u5df2\u6807\u8bb0 1 \u6761 · \u5df2\u9690\u85cf 0 \u6761');
+    }
 });
 
 test('unavailable or corrupt storage does not break filtering', () => {
