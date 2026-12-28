@@ -1,4 +1,4 @@
-> Tinjauan lintas proyek menampilkan rantai panggilan dan penulis kode dari repositori asal. Di halaman web, Anda dapat beralih model, mengganti kunci, dan mengatur repositori bersama. [`2.1.5-upstream.1.14.14`](../release-notes-2.1.5-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> Kesalahan forbidden saat menyimpan pengaturan bersama telah diperbaiki. Antarmuka web menggunakan model dan autentikasi Git server serta menampilkan repositori dan direktori yang ada. [`2.1.7-upstream.1.14.14`](../release-notes-2.1.7-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 >
 > Kirim cabang `feature/order` dan `main` ke tiap repositori. Di `/submit`, masukkan kedua nama cabang sekali lalu pilih proyek. Satu proyek mengikuti alur biasa. Beberapa proyek ditinjau dalam satu sesi.
 

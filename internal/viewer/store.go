@@ -90,6 +90,7 @@ func DiscoverRepos(root string) ([]RepoInfo, error) {
 // records, and the optional terminal session_end record.
 type SessionSummary struct {
 	chainsVerified  bool
+	chainGap        string
 	AnalysisEnabled bool
 	SessionID       string
 	Timestamp       time.Time
@@ -303,6 +304,9 @@ func peekRecords(reader io.Reader, summary *SessionSummary) error {
 		typ, _ := rec["type"].(string)
 		chains = chains.read(typ, rec)
 		if !metadataRead && typ == "session_start" {
+			if summary.SessionID == "" {
+				summary.SessionID, _ = rec["sessionId"].(string)
+			}
 			applySessionStart(summary, rec)
 			metadataRead = true
 		}

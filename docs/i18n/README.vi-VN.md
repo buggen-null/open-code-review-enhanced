@@ -1,4 +1,4 @@
-> Báo cáo đánh giá nhiều dự án hiển thị chuỗi lời gọi và tác giả thay đổi trong kho mã gốc. Bạn có thể đổi mô hình, cập nhật khóa và cấu hình kho mã dùng chung trên giao diện web. [`2.1.5-upstream.1.14.14`](../release-notes-2.1.5-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> Đã sửa lỗi forbidden khi lưu cài đặt chung. Giao diện web dùng lại mô hình và xác thực Git của máy chủ, đồng thời hiển thị các kho mã và thư mục hiện có. [`2.1.7-upstream.1.14.14`](../release-notes-2.1.7-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 >
 > Đẩy hai nhánh `feature/order` và `main` lên từng kho mã. Tại `/submit`, nhập tên hai nhánh một lần rồi chọn dự án. Một dự án vẫn dùng quy trình cũ. Nhiều dự án được đánh giá chung trong một phiên.
 

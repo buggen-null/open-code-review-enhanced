@@ -47,7 +47,7 @@
 {{if or (not .Analysis) .Static}}
 <div id="review">
 {{with .Session.Chains}}
-<section class="token-summary chain-report">
+<section class="token-summary chain-report" id="call-chains">
     <h2>业务调用链</h2>
     <div class="meta">
         {{if $.Session.Summary.Running}}<span class="status-pill status-running">审核中</span>{{else if .Incomplete}}<span class="status-pill status-incomplete">审核不完整</span>{{else}}<span class="status-pill status-complete">已核查</span>{{end}}
@@ -57,8 +57,8 @@
         <span><strong>排除文件</strong> {{.Excluded}}</span>
     </div>
     {{if not $.Session.Summary.Running}}
-      {{if not .CrossProject}}<p class="form-help">缺少跨项目调用证据，无法确认上下游是否一致。</p>{{end}}
-      {{if .MissingProjects}}<p>缺少证据的项目 {{range .MissingProjects}}<code>{{.}}</code> {{end}}</p>{{end}}
+      {{with .Notice}}<p class="form-help">{{.}}</p>{{end}}
+      {{if .MissingProjects}}<details><summary>缺少证据的项目</summary>{{range .MissingProjects}}<div><code>{{.}}</code></div>{{end}}</details>{{end}}
       {{if .Missing}}<details><summary>缺少证据的文件</summary>{{range .Missing}}<div><code>{{.}}</code></div>{{end}}</details>{{end}}
     {{end}}
     {{range .Flows}}

@@ -298,6 +298,59 @@ func writeResolverConfig(t *testing.T, cfg configFile) (string, []byte) {
 	return path, data
 }
 
+func TestPreviewEndpoint(t *testing.T) {
+	clearAllEnv(t)
+	t.Setenv("OCR_LLM_TIMEOUT", "")
+	t.Setenv("OCR_LLM_EXTRA_HEADERS", "")
+	missing := filepath.Join(t.TempDir(), "config.json")
+	if PreviewEndpoint(missing) != nil {
+		t.Fatal("reported an unconfigured server")
+	}
+	t.Setenv("OCR_LLM_URL", "https://env.test/v1")
+	t.Setenv("OCR_LLM_TOKEN", "fixture-token")
+	t.Setenv("OCR_LLM_MODEL", "fallback[1m]")
+	t.Setenv("OCR_LLM_PROTOCOL", "openai")
+	oldCredentials := chatGPTCredentials
+	t.Cleanup(func() { chatGPTCredentials = oldCredentials })
+	chatGPTCredentials = func(context.Context, string) (*chatgptauth.Auth, error) {
+		t.Fatal("preview accessed the account store")
+		return nil, nil
+	}
+	for _, tc := range []struct {
+		name string
+		cfg  configFile
+		want EndpointPreview
+	}{
+		{"incomplete config", configFile{Llm: llmFileConfig{Model: "partial"}},
+			EndpointPreview{Model: "fallback", Protocol: "openai", Origin: "https://env.test", Source: "OCR environment", HasKey: true}},
+		{"legacy command", configFile{Llm: llmFileConfig{URL: "https://user:private@legacy.test:5483/private?key=private#private", Model: "legacy", AuthTokenCmd: "exit 1"}},
+			EndpointPreview{Model: "legacy", Protocol: "anthropic", Origin: "https://legacy.test:5483", Source: "OCR config file"}},
+		{"custom command", configFile{Provider: "custom", CustomProviders: map[string]providerEntryConfig{"custom": {
+			URL: "https://custom.test/v1", Protocol: "openai-responses", Model: "custom-model", APIKeyCmd: "exit 1",
+		}}}, EndpointPreview{Model: "custom-model", Protocol: "openai-responses", Origin: "https://custom.test", Source: "provider:custom"}},
+		{"preset", configFile{Provider: "openai", Model: "preset", Providers: map[string]providerEntryConfig{"openai": {
+			URL: "https://gateway.test/v1", APIKey: "fixture-key", Protocol: "openai",
+		}}}, EndpointPreview{Model: "preset", Protocol: "openai", Origin: "https://gateway.test", Source: "provider:openai", HasKey: true}},
+		{"ambient", configFile{Provider: "bedrock", Model: "ambient", Providers: map[string]providerEntryConfig{"bedrock": {}}},
+			EndpointPreview{Model: "ambient", Protocol: ProtocolAnthropicBedrock, Source: "provider:bedrock"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path, _ := writeResolverConfig(t, tc.cfg)
+			if info := PreviewEndpoint(path); info == nil || *info != tc.want {
+				t.Fatalf("preview = %+v, want %+v", info, tc.want)
+			}
+		})
+	}
+	path, _ := writeResolverConfig(t, configFile{Provider: "chatgpt", Providers: map[string]providerEntryConfig{"chatgpt": {}}})
+	if info := PreviewEndpoint(path); info == nil || info.Model != "" || info.Source != "provider:chatgpt" || info.HasKey {
+		t.Fatal("live catalog selection should be deferred")
+	}
+	t.Setenv("OCR_LLM_PROTOCOL", "invalid")
+	if PreviewEndpoint(missing) != nil {
+		t.Fatal("invalid settings must not be advertised as usable")
+	}
+}
+
 func TestResolveEndpoint_ConfigPrecedesOCREnvironment(t *testing.T) {
 	clearAllEnv(t)
 	t.Setenv("OCR_LLM_URL", "https://env.example.com/v1")

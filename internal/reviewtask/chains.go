@@ -20,7 +20,8 @@ import (
 	"github.com/alibaba/open-code-review/internal/tool"
 )
 
-const ChainInstructions = `Mandatory joint review. Before code_comment or task_done, use trace_call_chain for each affected business flow in this group, even when no defect exists. Submit separate chains for distinct flows. Cover each file with a nonblank changed line. Use previous=true for removed lines. Files without such lines remain uncovered in the report. Continue reviewing the other files.
+const ChainInstructions = `Mandatory joint review. Before code_comment or task_done, use trace_call_chain for each affected business flow in this group, even when no defect exists. Submit separate chains for distinct flows. Cover each file with a nonblank changed line. Use the original path and previous=true for removed lines. Files without such lines remain uncovered in the report. Continue reviewing the other files.
+The final report needs cross-project evidence and source steps for every selected project, even if unchanged. A group is not a project boundary. Search outside it for upstream callers and downstream implementations. If an unverified flow can be resolved, resubmit it with the same name and original source locations plus the additional evidence. Never label an unsupported connection as verified.
 Follow upstream callers back to the entry point and downstream calls through services, storage, events, consumers and responses. Search unchanged callers and callees in all selected projects. Supply ordered steps with exact snapshot paths, 1-based lines, a distinctive literal quote and what each step does. When crossing project boundaries, place the caller and receiver side by side. Set via on the receiver to a distinctive shared route, RPC name, event topic or contract identifier (at least 3 letters or digits) present in both quotes. Use an empty via for the first step and within a project. Cite intermediate mappings if the names differ.
 Check request and response contracts, field propagation, state transitions, writes, transaction failures and compensation, retries and duplicate actions, messages, and compatibility with existing callers. Give a concrete result or explain why a check is inapplicable. Use verified for supported cross-project flows, issue for a proven mismatch and local only for a demonstrably isolated change with an explanation. For missing evidence search again, then mark unverified and explain the gap. Never invent an edge. Report actionable defects with code_comment after covering the group, including defects in unverified flows.`
 
@@ -53,6 +54,7 @@ type chainGate struct {
 	current, previous *tool.FileReader
 	changed           map[location]string
 	pending           map[string]bool
+	crossProject      bool
 	rejected          map[rejectedFinding]bool
 }
 type rejectedFinding struct {
@@ -72,19 +74,23 @@ func WithChainGate(ctx context.Context, reader *tool.FileReader, base string, di
 		pending: make(map[string]bool), rejected: make(map[rejectedFinding]bool),
 	}
 	for _, d := range diffs {
+		file := d.NewPath
+		if file == "/dev/null" || file == "" {
+			file = d.OldPath
+		}
 		for _, h := range diff.ParseHunks(d.Diff) {
 			old, current := h.OldStart, h.NewStart
 			for _, l := range h.Lines {
 				// Unquotable changes stay missing in the report without blocking other findings.
 				if l.Type != diff.HunkContext && strings.TrimSpace(l.Content) != "" {
-					gate.pending[d.NewPath] = true
+					gate.pending[file] = true
 				}
 				switch l.Type {
 				case diff.HunkAdded:
-					gate.changed[location{d.NewPath, current, false}] = d.NewPath
+					gate.changed[location{d.NewPath, current, false}] = file
 					current++
 				case diff.HunkDeleted:
-					gate.changed[location{d.OldPath, old, true}] = d.NewPath
+					gate.changed[location{d.OldPath, old, true}] = file
 					old++
 				default:
 					old++
@@ -190,9 +196,17 @@ func (g *chainGate) record(ctx context.Context, raw string, rec *session.TaskRec
 	for _, f := range c.Covered {
 		delete(g.pending, f)
 	}
-	message := "Flow recorded. Check any remaining affected flows and submit findings."
+	if c.Status == "verified" || c.Status == "issue" {
+		g.crossProject = true
+	}
+	message := "Flow recorded."
 	if len(g.pending) > 0 {
-		message = "Flow recorded. Trace these changed files before reporting findings: " + g.remaining()
+		message += " Trace these changed files before reporting findings: " + g.remaining() + "."
+	}
+	if c.Status == "unverified" {
+		message += " This flow is still unverified. Search the other projects for both ends of the contract. If resolved, resubmit the same flow name and original source locations with the additional evidence. Otherwise leave it unverified."
+	} else if !g.crossProject && len(g.pending) == 0 {
+		message += " Only local evidence so far. Search unchanged callers and receivers across the selected projects before finishing. Cite any supported cross-project flow, without inventing a connection."
 	}
 	if rec != nil {
 		data, _ := json.Marshal(c)

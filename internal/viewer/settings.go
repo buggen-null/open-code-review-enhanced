@@ -219,11 +219,19 @@ func (cfg viewerSettings) root(fallback string) string {
 	return fallback
 }
 
-func (s *settingsStore) handle(w http.ResponseWriter, r *http.Request) {
+func (s *settingsStore) serverModel() *llm.EndpointPreview {
+	if s.dir == "" {
+		return nil
+	}
+	return llm.PreviewEndpoint(filepath.Join(s.dir, "config.json"))
+}
+
+func (q *reviewQueue) handleSettings(w http.ResponseWriter, r *http.Request) {
+	s := &q.settings
 	setNoStore(w)
 	if r.Method == http.MethodPost {
 		if !sameOriginRequest(r) || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
-			http.Error(w, "forbidden", http.StatusForbidden)
+			http.Error(w, errSettingsOrigin.Error()+" Cannot verify the request origin. Reopen Settings and submit from the same address.", http.StatusForbidden)
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
@@ -260,8 +268,11 @@ func (s *settingsStore) handle(w http.ResponseWriter, r *http.Request) {
 	for i := range cfg.Profiles {
 		cfg.Profiles[i].APIKey = ""
 	}
+	// With no-referrer, browsers can send Origin: null and omit Referer on a form POST.
+	w.Header().Set("Referrer-Policy", "same-origin")
 	renderTemplate(w, "settings.html", map[string]any{
 		"Config": cfg, "NewProfile": modelProfile{}, "HasGit": hasGit, "Error": msg,
+		"ServerModel": s.serverModel(), "RepoRoot": q.repoRoot, "Projects": q.projectChoices(r.Context()),
 		"Saved":    r.URL.Query().Get("saved") == "1" && r.Method == http.MethodGet,
 		"Rotated":  r.URL.Query().Get("saved") == "rotated" && r.Method == http.MethodGet,
 		"TokenEnv": strings.TrimSpace(os.Getenv("OCR_VIEWER_ADMIN_TOKEN")) != "",
@@ -356,7 +367,8 @@ func (cfg *viewerSettings) readProfiles(form url.Values, saved []modelProfile) e
 	p := read("")
 	if p.APIURL != "" || p.APIKey != "" || p.Model != "" || p.Name != "" || form.Get("make_default") == "on" {
 		p.ID = rand.Text()
-		if len(cfg.Profiles) == 0 || form.Get("make_default") == "on" {
+		// An explicit empty default keeps the server model selected.
+		if len(cfg.Profiles) == 0 && !form.Has("default_profile") || form.Get("make_default") == "on" {
 			cfg.DefaultProfile = p.ID
 		}
 		cfg.Profiles = append(cfg.Profiles, p)

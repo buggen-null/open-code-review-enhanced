@@ -18,6 +18,25 @@ import (
 	"github.com/alibaba/open-code-review/internal/tool"
 )
 
+func TestChainGateDistinguishesDeletedFilesAndRenames(t *testing.T) {
+	reader := &tool.FileReader{RepoDir: t.TempDir(), Mode: tool.ModeWorkspace, Runner: gitcmd.New(1)}
+	changes := []model.Diff{
+		{OldPath: "api/a.go", NewPath: "/dev/null", IsDeleted: true, Diff: "@@ -1 +0,0 @@\n-removeA()"},
+		{OldPath: "web/b.ts", NewPath: "/dev/null", IsDeleted: true, Diff: "@@ -2 +0,0 @@\n-removeB()"},
+		{OldPath: "web/c.ts", NewPath: "web/d.ts", IsRenamed: true, Diff: "@@ -3 +3 @@\n-old()\n+new()"},
+	}
+	ctx := WithChainGate(context.Background(), reader, "", changes)
+	gate := ctx.Value(chainKey{}).(*chainGate)
+	if got := gate.remaining(); got != "api/a.go, web/b.ts, web/d.ts" {
+		t.Fatalf("wrong pending files: %s", got)
+	}
+	for i, want := range []string{"api/a.go", "web/b.ts", "web/d.ts"} {
+		if got := gate.changed[location{changes[i].OldPath, i + 1, true}]; got != want {
+			t.Fatalf("previous evidence mapped to %q, want %q", got, want)
+		}
+	}
+}
+
 func TestSharedContractRequiresWholeIdentifier(t *testing.T) {
 	if sharedContract("createOrder()", "cancelOrder()", "Order") || sharedContract("getCart()", "getCustomer()", "getC") {
 		t.Fatal("identifier fragments cannot establish a contract")

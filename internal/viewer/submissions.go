@@ -130,6 +130,7 @@ func newReviewQueue(root string, limit int) (*reviewQueue, error) {
 			return nil, fmt.Errorf("load review submissions: %w", err)
 		}
 		for i := range q.items {
+			q.items[i].restoreSessionDetails()
 			// Older viewers persisted the parent directory until the clone ran.
 			if q.items[i].Status == "queued" {
 				if err := q.resolveProjectDirs(&q.items[i]); err != nil {
@@ -217,6 +218,8 @@ func (q *reviewQueue) submit(item ReviewSubmission) error {
 	item.ProfileID, item.ProfileLabel = "server", ""
 	if len(cfg.Profiles) != 0 {
 		item.ProfileID, item.ProfileLabel = cfg.DefaultProfile, cfg.Profiles[0].Label()
+	} else if info := q.settings.serverModel(); info != nil {
+		item.ProfileLabel = info.Model
 	}
 	id := make([]byte, 8)
 	if _, err := rand.Read(id); err != nil {
@@ -328,6 +331,9 @@ func (q *reviewQueue) update(id, status, sessionID, message string) {
 		}
 		q.items[i].Status = status
 		q.items[i].SessionID = sessionID
+		if sessionID != "" {
+			q.items[i].readSessionModel()
+		}
 		q.items[i].Error = message
 		if status == "success" || status == "incomplete" || status == "failed" || status == "cancelled" {
 			q.items[i].FinishedAt = time.Now()
@@ -755,6 +761,38 @@ func runReviewProcess(ctx context.Context, exe string, args []string, repoDir st
 	}
 }
 
+type reviewSessionStart struct {
+	Type      string `json:"type"`
+	SessionID string `json:"sessionId"`
+	CWD       string `json:"cwd"`
+	Timestamp string `json:"timestamp"`
+	Model     string `json:"model"`
+}
+
+func readReviewStart(path, repoDir string) (reviewSessionStart, bool) {
+	var start reviewSessionStart
+	file, err := os.Open(path)
+	if err != nil {
+		return start, false
+	}
+	defer file.Close()
+	err = json.NewDecoder(bufio.NewReader(file)).Decode(&start)
+	return start, err == nil && start.Type == "session_start" && start.SessionID != "" && filepath.Clean(start.CWD) == filepath.Clean(repoDir)
+}
+
+func (item *ReviewSubmission) readSessionModel() {
+	if item.SessionID == "" || item.ProfileID != "server" && item.ProfileID != "" {
+		return
+	}
+	file, err := reviewSession.SessionFilePath(item.RepoDir, item.SessionID)
+	if err != nil {
+		return
+	}
+	if start, ok := readReviewStart(file, item.RepoDir); ok && start.SessionID == item.SessionID && strings.TrimSpace(start.Model) != "" {
+		item.ProfileLabel = start.Model
+	}
+}
+
 func findReviewSession(repoDir string, startedAt time.Time) string {
 	dir, err := reviewSession.SessionsDir(repoDir)
 	if err != nil {
@@ -775,19 +813,8 @@ func findReviewSession(repoDir string, startedAt time.Time) string {
 			continue
 		}
 		path := filepath.Join(dir, entry.Name())
-		file, err := os.Open(path)
-		if err != nil {
-			continue
-		}
-		var start struct {
-			Type      string `json:"type"`
-			SessionID string `json:"sessionId"`
-			CWD       string `json:"cwd"`
-			Timestamp string `json:"timestamp"`
-		}
-		err = json.NewDecoder(bufio.NewReader(file)).Decode(&start)
-		_ = file.Close()
-		if err != nil || start.Type != "session_start" || start.SessionID == "" || filepath.Clean(start.CWD) != filepath.Clean(repoDir) {
+		start, ok := readReviewStart(path, repoDir)
+		if !ok {
 			continue
 		}
 		candidateTime := info.ModTime()
@@ -868,8 +895,14 @@ func handleReviewSubmissions(w http.ResponseWriter, r *http.Request, q *reviewQu
 			}
 			_, available := profiles[id]
 			missing := !available && !(cfg.DefaultProfile == "" && (id == "" || id == "server"))
+			var serverModel string
+			if cfg.DefaultProfile == "" {
+				if info := q.settings.serverModel(); info != nil {
+					serverModel = info.Model
+				}
+			}
 			renderTemplate(w, "submit.html", map[string]any{
-				"Profiles": profiles, "ProfileID": id, "ServerDefault": cfg.DefaultProfile == "", "MissingProfile": missing,
+				"Profiles": profiles, "ProfileID": id, "ServerDefault": cfg.DefaultProfile == "", "ServerModel": serverModel, "MissingProfile": missing,
 				"RepoRoot": cfg.root(q.repoRoot), "GitURL": params.Get("git_url"), "RepoDir": params.Get("repo_dir"),
 				"TargetBranch": params.Get("target_branch"), "BaseBranch": params.Get("base_branch"),
 				"SubmittedBy": params.Get("submitted_by"), "ResumeSessionID": params.Get("resume_session_id"),

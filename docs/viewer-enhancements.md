@@ -4,6 +4,12 @@ Start the local viewer with `ocr viewer`. On Windows, the npm launcher is `ocr.c
 
 ## Shared settings
 
+Keep the same service account, `OCR_HOME` and environment across upgrades and restarts. Single and joint reviews use the same settings.
+
+- A saved viewer default takes priority. Otherwise, **Server default** follows the CLI order of `config.json`, OCR environment variables, Claude Code environment variables and supported shell profiles. Settings shows the model, protocol, host and authentication status without running credential commands or checking credentials online. Live catalog selection happens at review time.
+- If the server can already fetch your repositories, leave the Git credentials blank. Expand **Projects available for review** to check existing repositories and their checkout paths.
+- Saving viewer settings does not copy server keys, historical repositories or discovered paths into `viewer-settings.json`. Refresh after editing the server config file. Restart the viewer after changing its environment.
+
 Open **Settings** in the workbench. On the first visit the viewer creates an admin token. Read it on the server with `cat "${OCR_HOME:-$HOME/.opencodereview}/viewer-admin.key"` as the account running the viewer. If you configured `OCR_VIEWER_ADMIN_TOKEN` before startup, use that value instead. Enter the token to save changes.
 
 - Open **Add model** and enter the gateway URL, protocol, model ID and API key together. Chat Completions and Responses accept a base URL such as `https://gateway.example.com/v1`. For Anthropic Messages, use a URL such as `https://gateway.example.com/v1/messages`. Clearing the gateway restores the server defaults.
@@ -12,7 +18,7 @@ Open **Settings** in the workbench. On the first visit the viewer creates an adm
 
 ### Switching models and rotating credentials
 
-- Save a separate profile for each gateway and model. Use a profile name to distinguish duplicate model IDs. The first profile becomes the default. Existing single-gateway viewer settings load automatically.
+- Save a separate profile for each gateway and model. Use a profile name to distinguish duplicate model IDs. Existing single-gateway viewer settings load automatically. If the server already has a default, select **Set the new model as the default** to switch. Otherwise, the first profile becomes the default.
 - Set **Default review model** to a saved profile or **Server default**. For a one-off change, use **Model for this review** on **Submit review**. This works for single and joint reviews. The task list shows the selected profile. Direct CLI reviews keep their existing configuration.
 - Queued tasks keep their chosen profile and checkout directory when the default changes. Rotating a key affects tasks that have yet to start. Running tasks keep their credentials. Changing the model ID, protocol or URL, or deleting the profile, requires resubmitting queued tasks that used the previous profile.
 - Expand a saved profile to replace its API key. Leave secret fields empty to retain them or use the removal checkboxes to clear them. Re-enter the corresponding secret when changing an endpoint or Git username. Removing the default profile restores the server default unless another profile is selected.
@@ -40,6 +46,10 @@ Joint reviews run `git blame` in each original repository at the frozen review c
 Missing revisions or incomplete history yield an unavailable result. Resubmit old reviews showing `OCR <ocr@localhost>` to obtain the original authors. Stored reports remain unchanged.
 
 ### Business call chains
+
+The task list shows the model recorded in the session. Queued tasks show the server model available at submission. Historical tasks keep their original label when the session has no model information.
+
+Deleted files count separately under their original paths. To resolve an unverified flow, a validated cross-project trace must retain the same flow name, covered files and original source locations. Task details identify remaining gaps. Select **View call chain report** to inspect the evidence in the session.
 
 Selecting multiple projects automatically enables evidence checks, even with custom prompts. Single-project reviews keep their existing workflow. Before submitting findings or finishing a file group, the reviewer must record the affected flows and cite changes in every selected file that has a nonblank changed line. Files with only renames, permission changes or blank line edits remain uncovered in the report without blocking findings on other files. The viewer checks source paths, line numbers and quotes against the target or previous snapshot. Verified cross-project steps need a shared contract identifier in adjacent quotes.
 

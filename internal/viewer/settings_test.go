@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -34,6 +35,179 @@ func savedProfilesForm(cfg viewerSettings, token string) url.Values {
 	return form
 }
 
+func TestSettingsFormOrigin(t *testing.T) {
+	const origin = "http://192.0.2.10:5483"
+	t.Setenv("OCR_VIEWER_ADMIN_TOKEN", "test-admin")
+	q := &reviewQueue{settings: settingsStore{dir: t.TempDir()}}
+	store := &q.settings
+	handler := securityHeaders(forwardedPrefixHTML(http.HandlerFunc(q.handleSettings)))
+	request := func(form url.Values, source, site string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, origin+"/settings", nil)
+		if form != nil {
+			req = httptest.NewRequest(http.MethodPost, origin+"/settings", strings.NewReader(form.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req.Header.Set("Origin", source)
+			if site != "" {
+				req.Header.Set("Sec-Fetch-Site", site)
+			}
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		return w
+	}
+	form := url.Values{"admin_token": {"test-admin"}, "git_base": {"https://git.example.test"}}
+	checkForm := func(w *httptest.ResponseRecorder) {
+		t.Helper()
+		if w.Code != http.StatusOK || w.Header().Get("Referrer-Policy") != "same-origin" {
+			t.Fatalf("settings form: status %d, Referrer-Policy %q", w.Code, w.Header().Get("Referrer-Policy"))
+		}
+	}
+	checkForm(request(nil, "", ""))
+	for _, tc := range []struct{ origin, site string }{
+		{"null", ""},
+		{"https://other.example.test", ""},
+		{origin, "cross-site"},
+	} {
+		w := request(form, tc.origin, tc.site)
+		if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), errSettingsOrigin.Error()) || store.get().GitBase != "" {
+			t.Fatalf("unexpected result for origin %q, site %q: %d", tc.origin, tc.site, w.Code)
+		}
+	}
+	form.Set("git_base", "invalid")
+	checkForm(request(form, origin, "same-origin"))
+	form.Set("git_base", "https://git.example.test")
+	if w := request(form, origin, ""); w.Code != http.StatusSeeOther || store.get().GitBase != form.Get("git_base") {
+		t.Fatalf("could not save settings from the same origin: %d", w.Code)
+	}
+}
+
+func TestSettingsInheritServerDefaults(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("OCR_HOME", dir)
+	t.Setenv("OCR_VIEWER_ADMIN_TOKEN", "admin-fixture")
+	t.Setenv("OCR_LLM_URL", "https://env.test/v1")
+	t.Setenv("OCR_LLM_TOKEN", "private-env-key")
+	t.Setenv("OCR_LLM_PROTOCOL", "openai")
+	t.Setenv("OCR_LLM_MODEL", "env-model")
+	t.Setenv("OCR_LLM_TIMEOUT", "")
+	t.Setenv("OCR_LLM_EXTRA_HEADERS", "")
+	root := filepath.Join(dir, "repos")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	jointGit(t, root, "init", "web")
+	jointGit(t, filepath.Join(root, "web"), "remote", "add", "origin", "https://git.test/team/web.git")
+	q := &reviewQueue{repoRoot: root, items: []ReviewSubmission{
+		{GitURL: "https://git.test/team/api.git", RepoDir: filepath.Join(dir, "custom", "api")},
+		{GitURL: "https://git.test/team/other.git?token=private-query", RepoDir: filepath.Join(dir, "other")},
+	}}
+	start := func(q *reviewQueue) *httptest.Server {
+		t.Helper()
+		if err := q.settings.load(dir); err != nil {
+			t.Fatal(err)
+		}
+		mux := http.NewServeMux()
+		mux.HandleFunc("/settings", q.handleSettings)
+		mux.HandleFunc("/submit", func(w http.ResponseWriter, r *http.Request) { handleReviewSubmissions(w, r, q) })
+		srv := httptest.NewServer(securityHeaders(forwardedPrefixHTML(mux)))
+		t.Cleanup(srv.Close)
+		return srv
+	}
+	srv := start(q)
+	page := func(path string) string {
+		t.Helper()
+		resp, err := srv.Client().Get(srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		data, err := io.ReadAll(resp.Body)
+		body := string(data)
+		if err != nil || resp.StatusCode != http.StatusOK || strings.Contains(body, "private-") || strings.Contains(body, "admin-fixture") {
+			t.Fatalf("%s failed or exposed a secret", path)
+		}
+		return body
+	}
+	save := func(form url.Values) {
+		t.Helper()
+		r, err := http.NewRequest(http.MethodPost, srv.URL+"/settings", strings.NewReader(form.Encode()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Header.Set("Origin", srv.URL)
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		resp, err := srv.Client().Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || resp.Request.URL.Query().Get("saved") != "1" {
+			t.Fatalf("save failed: %d", resp.StatusCode)
+		}
+	}
+	settings := page("/settings")
+	for _, want := range []string{"env-model", "https://env.test", "OCR environment", root, "team/api.git", "team/web.git", q.items[0].RepoDir, `name="default_profile" value=""`} {
+		if !strings.Contains(settings, want) {
+			t.Errorf("missing inherited value %q", want)
+		}
+	}
+	settingsPath := filepath.Join(dir, "viewer-settings.json")
+	if _, err := os.Stat(settingsPath); !os.IsNotExist(err) {
+		t.Fatal("viewing defaults wrote a settings file")
+	}
+	if body := page("/submit"); !strings.Contains(body, "env-model") || strings.Contains(body, "env.test") {
+		t.Fatal("submission should show the inherited name only")
+	}
+	configPath := filepath.Join(dir, "config.json")
+	const config = `{"provider":"gateway","custom_providers":{"gateway":{"model":"config-model","protocol":"openai-responses","url":"https://api.test/private-path","api_key":"private-file-key","extra_headers":{"X-Extra":"private-header"}}}}`
+	if err := os.WriteFile(configPath, []byte(config), 0600); err != nil {
+		t.Fatal(err)
+	}
+	form := savedProfilesForm(viewerSettings{}, "admin-fixture")
+	form.Set("git_base", "https://git.test/team")
+	form.Set("git_user", "tester")
+	form.Set("git_password", "private-git-password")
+	form.Set("repositories", "web.git")
+	save(form)
+	data, err := os.ReadFile(settingsPath)
+	if err != nil || strings.Contains(string(data), "private-file") || strings.Contains(string(data), "private-env") || strings.Contains(string(data), "api.test") || strings.Contains(string(data), "api.git") || strings.Contains(string(data), "code_root") {
+		t.Fatal("inherited settings were persisted")
+	}
+	srv.Close()
+	q = &reviewQueue{repoRoot: root, items: q.items}
+	srv = start(q)
+	settings = page("/settings")
+	if !strings.Contains(settings, "config-model") || !strings.Contains(settings, "https://api.test") || strings.Contains(settings, "env-model") || strings.Count(settings, "team/web.git") != 1 {
+		t.Fatal("config priority or repository deduplication lost on restart")
+	}
+	form = savedProfilesForm(q.settings.get(), "admin-fixture")
+	form.Set("model", "web-model")
+	form.Set("api_url", "https://web.test/v1")
+	form.Set("api_key", "private-web-key")
+	form.Set("protocol", "openai")
+	save(form)
+	cfg := q.settings.get()
+	if len(cfg.Profiles) != 1 || cfg.DefaultProfile != "" || cfg.GitPassword != "private-git-password" || !strings.Contains(page("/submit"), "config-model") {
+		t.Fatal("a new alternative replaced the server default or lost Git credentials")
+	}
+	form = savedProfilesForm(cfg, "admin-fixture")
+	form.Set("default_profile", cfg.Profiles[0].ID)
+	save(form)
+	if body := page("/submit"); strings.Contains(body, "config-model") || !strings.Contains(body, "selected>web-model") {
+		t.Fatal("explicit viewer selection did not win")
+	}
+	form.Set("default_profile", "")
+	form.Set("clear_git", "on")
+	save(form)
+	if !strings.Contains(page("/submit"), "config-model") || q.settings.get().GitPassword != "" {
+		t.Fatal("failed to restore server settings")
+	}
+	if data, err := os.ReadFile(configPath); err != nil || string(data) != config {
+		t.Fatal("server configuration modified")
+	}
+}
+
 func TestSettingsLifecycle(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("OCR_VIEWER_ADMIN_TOKEN", "")
@@ -50,7 +224,7 @@ func TestSettingsLifecycle(t *testing.T) {
 			req.Header.Set("Origin", origin)
 		}
 		rr := httptest.NewRecorder()
-		q.settings.handle(rr, req)
+		q.handleSettings(rr, req)
 		if rr.Code != code {
 			t.Fatalf("%d: %s", rr.Code, rr.Body.String())
 		}
@@ -246,6 +420,63 @@ func TestSettingsPreserveCheckoutAndServerSelection(t *testing.T) {
 	}
 }
 
+func TestTaskModelFollowsRecordedSession(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("OCR_HOME", home)
+	t.Setenv("OCR_LLM_URL", "https://gateway.test/v1")
+	t.Setenv("OCR_LLM_MODEL", "queued-model")
+	t.Setenv("OCR_LLM_PROTOCOL", "openai")
+	t.Setenv("OCR_LLM_TOKEN", "private-fixture")
+	t.Setenv("OCR_LLM_TIMEOUT", "")
+	t.Setenv("OCR_LLM_EXTRA_HEADERS", "")
+	q := &reviewQueue{path: filepath.Join(home, "tasks.json"), repoRoot: filepath.Join(home, "repos")}
+	q.dispatchOnce.Do(func() {})
+	if err := q.settings.load(home); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.submit(ReviewSubmission{GitURL: "https://example.test/web.git", TargetBranch: "topic", BaseBranch: "main", SubmittedBy: "tester"}); err != nil {
+		t.Fatal(err)
+	}
+	item := q.items[0]
+	if item.ProfileLabel != "queued-model" || item.ProfileID != "server" {
+		t.Fatal("missing server model at submission")
+	}
+	id := "run-1"
+	file, err := session.SessionFilePath(item.RepoDir, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := json.Marshal(reviewSessionStart{Type: "session_start", SessionID: id, CWD: item.RepoDir, Model: "actual-model"})
+	if err := os.WriteFile(file, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	q.update(item.ID, "running", id, "")
+	t.Setenv("OCR_LLM_MODEL", "new-default")
+	w := httptest.NewRecorder()
+	handleReviewSubmissions(w, httptest.NewRequest("GET", "/tasks", nil), q)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "actual-model") || strings.Contains(w.Body.String(), "private-fixture") {
+		t.Fatal("task page did not use the session model")
+	}
+	item.SessionID, item.Status, item.ProfileLabel = id, "success", ""
+	item.restoreSessionDetails()
+	if item.ProfileLabel != "actual-model" {
+		t.Fatal("old server task lost its model")
+	}
+	item.ProfileID, item.ProfileLabel = "custom", "alias"
+	item.readSessionModel()
+	if item.ProfileLabel != "alias" {
+		t.Fatal("custom profile overwritten")
+	}
+	item.ProfileID, item.ProfileLabel, item.SessionID = "server", "", "missing"
+	item.restoreSessionDetails()
+	if item.ProfileLabel != "" {
+		t.Fatal("assigned current model to an unknown session")
+	}
+}
+
 func TestJointChainSessionAndStatus(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("OCR_HOME", dir)
@@ -260,7 +491,7 @@ func TestJointChainSessionAndStatus(t *testing.T) {
 	}
 	item := ReviewSubmission{ID: "test", RepoDir: repo, Status: "running", Projects: []reviewProject{{GitURL: "web"}, {GitURL: "api"}}}
 	m := &session.RunManifest{SchemaVersion: session.ManifestSchemaVersion, TerminalState: session.StateComplete, Coverage: session.Coverage{Selected: []session.CoverageItem{{Path: "web/a.ts"}}}}
-	for _, status := range []string{"verified", "unverified", "local", "invalid", "missing", "omitted", "partial", "failed"} {
+	for _, status := range []string{"verified", "unverified", "local", "invalid", "missing", "omitted", "repaired", "unrelated", "partial", "failed"} {
 		flow := model.CallChain{Name: "orders <script>", Status: status, Covered: []string{"web/a.ts"}, Steps: []model.CallStep{{Path: "web/a.ts", Line: 1}, {Path: "api/b.go", Line: 2}}}
 		if status == "missing" {
 			flow.Status = "verified"
@@ -285,7 +516,17 @@ func TestJointChainSessionAndStatus(t *testing.T) {
 		if status == "omitted" {
 			projects = append(projects, "billing")
 		}
-		enc.Encode(map[string]any{"type": "session_start", "cwd": repo, "joint_projects": projects})
+		enc.Encode(map[string]any{"type": "session_start", "sessionId": id, "cwd": repo, "joint_projects": projects, "model": "historical"})
+		if status == "repaired" || status == "unrelated" {
+			flow.Status = "unverified"
+			gap, _ := json.Marshal(flow)
+			enc.Encode(map[string]any{"type": "tool_call", "tool_name": model.ChainTool, "ok": true, "arguments": string(gap)})
+			flow.Status = "verified"
+			if status == "unrelated" {
+				flow.Steps[0].Previous = true
+			}
+			data, _ = json.Marshal(flow)
+		}
 		enc.Encode(map[string]any{"type": "tool_call", "tool_name": model.ChainTool, "ok": false, "arguments": string(data)})
 		enc.Encode(map[string]any{"type": "tool_call", "tool_name": model.ChainTool, "ok": true, "arguments": string(data)})
 		enc.Encode(map[string]any{"type": "session_end", "run_manifest": m})
@@ -293,11 +534,12 @@ func TestJointChainSessionAndStatus(t *testing.T) {
 			t.Fatal(err)
 		}
 		view, err := readSession(strings.NewReader(lines.String()), id)
-		if err != nil || view.Chains == nil || view.Chains.Incomplete != (status != "verified") {
+		complete := status == "verified" || status == "repaired"
+		if err != nil || view.Chains == nil || view.Chains.Incomplete == complete {
 			t.Fatalf("invalid report %s %+v %v", status, view.Chains, err)
 		}
 		summary, err := peekSession(file)
-		wantIncomplete := status != "verified" && status != "failed"
+		wantIncomplete := !complete && status != "failed"
 		if err != nil || summary.TerminalState != view.Summary.TerminalState || (summary.TerminalState == "incomplete") != wantIncomplete {
 			t.Fatal("inconsistent chain status", summary.TerminalState, view.Summary.TerminalState, err)
 		}
@@ -311,6 +553,25 @@ func TestJointChainSessionAndStatus(t *testing.T) {
 		}
 		q := &reviewQueue{path: filepath.Join(dir, "queue.json"), items: []ReviewSubmission{item}}
 		q.finish(item, id, status != "failed", "execution failed")
+		if wantIncomplete && (q.items[0].Error == chainNotice || q.items[0].Error == "" || q.items[0].Error != view.Chains.Notice) {
+			t.Fatalf("missing reason for %s: %s", status, q.items[0].Error)
+		}
+		if status == "missing" || status == "omitted" {
+			want := map[string]string{"missing": "web/a.ts", "omitted": "billing"}[status]
+			w := httptest.NewRecorder()
+			handleReviewSubmissions(w, httptest.NewRequest("GET", "/tasks", nil), q)
+			if !strings.Contains(w.Body.String(), want) || !strings.Contains(w.Body.String(), "session/"+id+"#call-chains") {
+				t.Fatalf("missing task details for %s", status)
+			}
+		}
+		if status == "repaired" || status == "unrelated" {
+			old := item
+			old.Status, old.Error, old.SessionID, old.ProfileID = "incomplete", chainNotice, id, "server"
+			old.restoreSessionDetails()
+			if old.Status != q.items[0].Status || old.Error != q.items[0].Error || old.ProfileLabel != "historical" {
+				t.Fatalf("inconsistent historical task for %s: %+v", status, old)
+			}
+		}
 		if status == "failed" && (summary.TerminalState != "failed" || q.items[0].Status != "failed" || q.items[0].Error != "execution failed") {
 			t.Fatal("masked task failure", summary.TerminalState, q.items[0])
 		}
@@ -343,7 +604,7 @@ func TestProfileSelectionRotationAndQueue(t *testing.T) {
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		w := httptest.NewRecorder()
 		if path == "/settings" {
-			q.settings.handle(w, r)
+			q.handleSettings(w, r)
 		} else {
 			handleReviewSubmissions(w, r, q)
 		}

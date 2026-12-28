@@ -192,7 +192,7 @@ func (q *reviewQueue) projectChoices(ctx context.Context) []reviewProject {
 	seen := make(map[string]bool)
 	knownDirs := make(map[string]bool)
 	add := func(p reviewProject) {
-		if validateProjectURL(p.GitURL) != nil || seen[p.Key()] {
+		if validateProjectURL(p.GitURL) != nil || strings.ContainsAny(p.GitURL, "?#") || seen[p.Key()] {
 			return
 		}
 		seen[p.Key()] = true

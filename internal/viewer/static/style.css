@@ -248,6 +248,10 @@ nav.breadcrumb {
 .model-profile { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); }
 .model-profile summary, .rotate-token summary { cursor: pointer; font-weight: 600; color: var(--link); overflow-wrap: anywhere; }
 .model-profile .form-grid, .model-profile .checkbox-label, .rotate-token .submission-form, .rotate-token[open] > .form-help { margin-top: var(--space-4); }
+.server-model { display: grid; gap: var(--space-1); overflow-wrap: anywhere; }
+.server-model strong { color: var(--text-strong); }
+.settings-page .model-profile[open] > .form-help { margin-block: var(--space-3); }
+.settings-page .project-choice { cursor: auto; }
 .profile-tag { margin-left: var(--space-2); font-size: .8rem; border-radius: var(--radius-sm); padding: .15rem .45rem; background: var(--badge-model-bg); color: var(--badge-model-fg); }
 .settings-page .rotate-token { display: block; margin-top: var(--space-4); }
 .chain-report { overflow-wrap: anywhere; }

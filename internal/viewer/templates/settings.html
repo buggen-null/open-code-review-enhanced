@@ -17,6 +17,14 @@ Copyright 2026 alibaba/open-code-review Contributors
   <form method="post" action="/settings" autocomplete="off" class="submission-form">
     <section class="submission-form-card">
       <h2>审核模型</h2>
+      {{with .ServerModel}}
+      <div class="model-profile server-model">
+        <div>服务器默认模型{{if not $.Config.DefaultProfile}}<span class="profile-tag">使用中</span>{{end}}</div>
+        <strong data-i18n-skip>{{if .Model}}{{.Model}}{{else}}{{.Source}}{{end}}</strong>
+        <p class="form-help"><span data-i18n-skip>{{.Protocol}}{{with .Origin}} · {{.}}{{end}}</span> · {{if .HasKey}}API Key 已配置{{else}}认证由服务器管理{{end}}</p>
+        <p class="form-help">配置来源 <code>{{.Source}}</code> · 沿用服务器配置，无需重新填写。保存其他设置不会复制或更改服务器密钥。</p>
+      </div>
+      {{end}}
       {{if .Config.Profiles}}
       <div class="form-grid model-choice">
         <label>默认审核模型<select name="default_profile">
@@ -33,23 +41,34 @@ Copyright 2026 alibaba/open-code-review Contributors
         <label class="checkbox-label"><input type="checkbox" name="remove_{{.ID}}">删除此模型配置和密钥</label>
       </details>
       {{end}}
+      {{else if .ServerModel}}
+      <input type="hidden" name="default_profile" value="">
       {{else}}
       <p class="form-help">留空沿用服务器的模型配置。首次添加的模型会设为默认模型。</p>
       {{end}}
-      <details class="model-profile"{{if not .Config.Profiles}} open{{end}}>
+      <details class="model-profile"{{if not (or .Config.Profiles .ServerModel)}} open{{end}}>
         <summary>添加模型</summary>
         {{template "profile-fields" .NewProfile}}
-        {{if .Config.Profiles}}<label class="checkbox-label"><input type="checkbox" name="make_default">将新增模型设为默认模型</label>{{end}}
+        {{if or .Config.Profiles .ServerModel}}<label class="checkbox-label"><input type="checkbox" name="make_default">将新增模型设为默认模型</label>{{end}}
       </details>
     </section>
     <section class="submission-form-card">
       <h2>Git 仓库与代码目录</h2>
-      <p class="form-help">凭据仅用于同协议、同主机和指定路径下的 HTTP(S) 仓库。SSH 仓库沿用服务器配置。</p>
+      <p class="form-help">服务器已能拉取仓库时，账号和密码可留空。网页凭据仅用于同协议、同主机和指定路径下的 HTTP(S) 仓库。SSH 沿用服务器配置。</p>
+      {{with .Projects}}
+      <details class="model-profile">
+        <summary>提交审核时可直接选择的项目（{{len .}}）</summary>
+        <p class="form-help">包括公共仓库、历史任务和本地检出项目，无需重复添加。</p>
+        <div class="project-list" data-i18n-skip>
+          {{range .}}<div class="project-choice"><span><strong>{{.Name}}</strong><small>{{.GitURL}}</small><small>{{.RepoDir}}</small></span></div>{{end}}
+        </div>
+      </details>
+      {{end}}
       <div class="form-grid">
         <label>Git 基础地址<input type="url" name="git_base" value="{{.Config.GitBase}}" placeholder="https://git.example.com/team"></label>
-        <label>公共代码目录<input name="code_root" value="{{.Config.CodeRoot}}" placeholder="/srv/ocr/repos"><small class="form-help">服务器上的绝对路径，留空使用 OCR_HOME/repos。</small></label>
+        <label>公共代码目录<input name="code_root" value="{{.Config.CodeRoot}}" placeholder="{{.RepoRoot}}" data-i18n-skip><small class="form-help">留空使用默认目录 <code>{{.RepoRoot}}</code></small></label>
         <label>Git 账号<input name="git_user" autocomplete="off" value="{{.Config.GitUser}}"></label>
-        <label>Git 密码或访问令牌<input name="git_password" type="password" autocomplete="new-password" placeholder="{{if .HasGit}}已配置，留空保留{{else}}尚未配置{{end}}"></label>
+        <label>Git 密码或访问令牌<input name="git_password" type="password" autocomplete="new-password" placeholder="{{if .HasGit}}已配置，留空保留{{else}}留空沿用服务器 Git 配置{{end}}"></label>
         <label class="settings-wide">公共仓库地址（每行一个）<textarea name="repositories" rows="4" placeholder="web.git&#10;orders.git&#10;https://git.example.com/team/billing.git">{{.Config.Repositories}}</textarea>
         <small class="form-help">支持完整地址或相对 Git 基础地址的路径。保存后可在提交审核时勾选。请勿将密码写入地址。</small></label>
       </div>

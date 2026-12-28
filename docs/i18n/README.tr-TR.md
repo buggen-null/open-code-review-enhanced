@@ -1,4 +1,4 @@
-> Çok projeli incelemede çağrı zincirleri ve kaynak depodaki kod değişikliklerinin yazarları gösterilir. Web arayüzünde model değiştirebilir, anahtarları yenileyebilir ve paylaşılan depoları yapılandırabilirsiniz. [`2.1.5-upstream.1.14.14`](../release-notes-2.1.5-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> Ortak ayarları kaydederken oluşan forbidden hatası giderildi. Web arayüzü sunucudaki modeli ve Git kimlik doğrulamasını kullanır, mevcut depoları ve dizinlerini gösterir. [`2.1.7-upstream.1.14.14`](../release-notes-2.1.7-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 >
 > `feature/order` ve `main` dallarını her depoya gönderin. `/submit` sayfasında iki dalı bir kez girip projeleri seçin. Tek proje için mevcut akış korunur. Birden fazla proje aynı oturumda incelenir.
 

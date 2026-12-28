@@ -202,8 +202,8 @@ func newMux(root string) *http.ServeMux {
 		queue = &reviewQueue{path: filepath.Join(root, "review-submissions.json"), repoRoot: "", limit: configuredReviewLimit(), active: make(map[string]activeReview)}
 	}
 
-	mux.HandleFunc("GET /settings", queue.settings.handle)
-	mux.HandleFunc("POST /settings", queue.settings.handle)
+	mux.HandleFunc("GET /settings", queue.handleSettings)
+	mux.HandleFunc("POST /settings", queue.handleSettings)
 
 	// Static assets.
 	mux.Handle("GET /static/", noStore(http.StripPrefix("/static/", http.FileServer(http.FS(staticFS())))))

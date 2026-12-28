@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: self-hosted
+    runs-on: ${{ github.repository == 'buggen-null/open-code-review-enhanced' && 'ubuntu-latest' || 'self-hosted' }}
     timeout-minutes: 15
     container:
       image: golang:1.26.12
@@ -59,7 +59,7 @@ jobs:
 
   release:
     needs: build
-    runs-on: self-hosted
+    runs-on: ${{ github.repository == 'buggen-null/open-code-review-enhanced' && 'ubuntu-latest' || 'self-hosted' }}
     timeout-minutes: 20
     permissions:
       contents: write
@@ -83,6 +83,16 @@ jobs:
         shell: bash
         run: |
           CURRENT_TAG="${GITHUB_REF_NAME}"
+          NOTES_FILE="docs/release-notes-${CURRENT_TAG#v}.md"
+          if [ -f "$NOTES_FILE" ]; then
+            {
+              echo 'body<<RELEASE_NOTES_EOF'
+              cat "$NOTES_FILE"
+              echo
+              echo 'RELEASE_NOTES_EOF'
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           PREV_TAG=$(git describe --tags --abbrev=0 "${CURRENT_TAG}^" 2>/dev/null || echo "")
 
           if [ -z "$PREV_TAG" ]; then
@@ -197,6 +207,7 @@ jobs:
           merge-multiple: true
 
       - name: Configure npm registry
+        if: env.NODE_AUTH_TOKEN != ''
         run: echo "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}" > ~/.npmrc
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

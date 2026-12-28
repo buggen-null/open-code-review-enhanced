@@ -38,7 +38,7 @@ func TestChatGPTModelSelectionContract(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls = 0
-			ep, ok, err := resolveChatGPT(configFile{Model: tc.global}, providerEntryConfig{Model: tc.entry}, tc.override, context.Background())
+			ep, ok, err := resolveChatGPT(configFile{Model: tc.global}, providerEntryConfig{Model: tc.entry}, ResolveOptions{Model: tc.override, Context: context.Background()})
 			wantCalls := 0
 			if tc.catalog {
 				wantCalls = 1
@@ -49,13 +49,13 @@ func TestChatGPTModelSelectionContract(t *testing.T) {
 		})
 	}
 	chatGPTModels = func(context.Context, *chatgptauth.Auth) ([]chatgptauth.Model, error) { return nil, nil }
-	if _, _, err := resolveChatGPT(configFile{}, providerEntryConfig{}, "", context.Background()); err == nil {
+	if _, _, err := resolveChatGPT(configFile{}, providerEntryConfig{}, ResolveOptions{}); err == nil {
 		t.Fatal("empty default catalog accepted")
 	}
 	chatGPTModels = func(context.Context, *chatgptauth.Auth) ([]chatgptauth.Model, error) {
 		return nil, errors.New("catalog denied")
 	}
-	if _, _, err := resolveChatGPT(configFile{}, providerEntryConfig{}, "", context.Background()); err == nil || !strings.Contains(err.Error(), "catalog denied") {
+	if _, _, err := resolveChatGPT(configFile{}, providerEntryConfig{}, ResolveOptions{}); err == nil || !strings.Contains(err.Error(), "catalog denied") {
 		t.Fatal(err)
 	}
 	if _, err := ChatGPTModels(context.Background()); err == nil {
@@ -73,7 +73,7 @@ func TestChatGPTExplicitModelServerRejection(t *testing.T) {
 		t.Fatal("explicit resolution queried catalog")
 		return nil, nil
 	}
-	ep, _, err := resolveChatGPT(configFile{}, providerEntryConfig{Model: "server-rejected"}, "", context.Background())
+	ep, _, err := resolveChatGPT(configFile{}, providerEntryConfig{Model: "server-rejected"}, ResolveOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

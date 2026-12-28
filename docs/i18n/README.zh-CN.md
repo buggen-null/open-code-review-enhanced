@@ -1,4 +1,4 @@
-> 联合评审新增业务调用链报告，按原仓库显示代码修改人。网页支持切换模型、更新密钥和配置公共仓库。 [`2.1.5-upstream.1.14.14`](../release-notes-2.1.5-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> 修复保存公共设置时的 forbidden 错误。网页沿用服务器模型和 Git 认证，并显示已有仓库及代码目录。 [`2.1.7-upstream.1.14.14`](../release-notes-2.1.7-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 
 # Open Code Review Enhanced · 中文增强版
 

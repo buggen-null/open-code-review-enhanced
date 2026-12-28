@@ -5,6 +5,8 @@ package viewer
 
 import (
 	"encoding/json"
+	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/alibaba/open-code-review/internal/model"
@@ -21,32 +23,56 @@ type chainReport struct {
 	MissingProjects []string
 	Selected        int
 	Excluded        int
+	Invalid         bool
+	Notice          string
+}
+
+// A matching name alone cannot disambiguate flows in concurrent review groups.
+func resolvesChain(next, gap model.CallChain) bool {
+	if gap.Status != "unverified" || strings.TrimSpace(gap.Name) == "" || next.Name != gap.Name {
+		return false
+	}
+	for _, file := range gap.Covered {
+		if !slices.Contains(next.Covered, file) {
+			return false
+		}
+	}
+	for _, old := range gap.Steps {
+		if !slices.ContainsFunc(next.Steps, func(step model.CallStep) bool {
+			return old.Path == step.Path && old.Line == step.Line && old.Previous == step.Previous
+		}) {
+			return false
+		}
+	}
+	return true
 }
 
 func (r *chainReport) add(raw string) {
 	var flow model.CallChain
 	if json.Unmarshal([]byte(raw), &flow) != nil || len(flow.Covered) == 0 || len(flow.Steps) == 0 {
-		r.Incomplete = true
+		r.Invalid = true
 		return
 	}
 	switch flow.Status {
 	case "verified", "issue":
 		r.CrossProject = true
+		if r.Unverified > 0 {
+			before := len(r.Flows)
+			r.Flows = slices.DeleteFunc(r.Flows, func(gap model.CallChain) bool { return resolvesChain(flow, gap) })
+			r.Unverified -= before - len(r.Flows)
+		}
 	case "local":
 	case "unverified":
 		r.Unverified++
 	default:
-		r.Incomplete = true
+		r.Invalid = true
 		return
 	}
 	r.Flows = append(r.Flows, flow)
 }
 
 func (r *chainReport) finish(m *session.RunManifest) {
-	if m == nil {
-		r.Incomplete = true
-		return
-	}
+	r.Missing, r.MissingProjects = nil, nil
 	covered := make(map[string]bool)
 	seen := make(map[string]bool)
 	for _, flow := range r.Flows {
@@ -63,14 +89,21 @@ func (r *chainReport) finish(m *session.RunManifest) {
 			r.MissingProjects = append(r.MissingProjects, name)
 		}
 	}
-	for _, item := range m.Coverage.Selected {
-		if !covered[item.Path] {
-			r.Missing = append(r.Missing, item.Path)
+	if m != nil {
+		for _, item := range m.Coverage.Selected {
+			if !covered[item.Path] {
+				r.Missing = append(r.Missing, item.Path)
+			}
 		}
+		r.Selected = len(m.Coverage.Selected)
+		r.Excluded = len(m.Coverage.Excluded)
 	}
-	r.Selected = len(m.Coverage.Selected)
-	r.Excluded = len(m.Coverage.Excluded)
-	r.Incomplete = r.Incomplete || !r.CrossProject || r.Selected == 0 || len(r.MissingProjects) > 0 || len(r.Missing) > 0 || r.Unverified > 0 || m.TerminalState != session.StateComplete || len(m.Coverage.Waived) > 0 || len(m.Coverage.Failed) > 0
+	r.Incomplete = r.Invalid || !r.CrossProject || r.Selected == 0 || len(r.MissingProjects) > 0 ||
+		len(r.Missing) > 0 || r.Unverified > 0 || m == nil || m.TerminalState != session.StateComplete ||
+		m.RunFailure != nil || len(m.Coverage.Waived) > 0 || len(m.Coverage.Failed) > 0
+	if r.Incomplete {
+		r.Notice = r.gapNotice(m)
+	}
 }
 
 // An assistant request may still be rejected. Count only accepted tool records.
@@ -97,10 +130,38 @@ func (r *chainReport) apply(summary *SessionSummary) {
 		return
 	}
 	r.finish(summary.RunManifest)
+	summary.chainGap = r.Notice
 	if r.Incomplete && summary.RunManifest != nil && summary.RunManifest.RunFailure == nil && summary.RunManifest.TerminalState != session.StateFailed {
 		summary.TerminalState = "incomplete"
 	}
 	summary.chainsVerified = !r.Incomplete
+}
+
+// Only revisit the generic notice written by older viewers. Timeouts, failures
+// and explicit cancellation have their own lifecycle and must be preserved.
+func (item *ReviewSubmission) restoreSessionDetails() {
+	if item.SessionID == "" {
+		return
+	}
+	if item.ProfileLabel == "" {
+		item.readSessionModel()
+	}
+	if len(item.Projects) == 0 || item.Status != "incomplete" || item.Error != chainNotice {
+		return
+	}
+	file, err := session.SessionFilePath(item.RepoDir, item.SessionID)
+	if err != nil {
+		return
+	}
+	s, err := peekSession(file)
+	if err != nil || s.Aborted || s.Running || s.SessionID != item.SessionID || filepath.Clean(s.CWD) != filepath.Clean(item.RepoDir) || s.RunManifest == nil || s.RunManifest.RunFailure != nil {
+		return
+	}
+	if s.chainsVerified {
+		item.Status, item.Error = "success", ""
+	} else if s.TerminalState == "incomplete" && s.chainGap != "" {
+		item.Error = s.chainGap
+	}
 }
 
 func (q *reviewQueue) finish(item ReviewSubmission, id string, success bool, fallback string) {
@@ -111,7 +172,11 @@ func (q *reviewQueue) finish(item ReviewSubmission, id string, success bool, fal
 			summary, err = peekSession(file)
 		}
 		if success && (err != nil || !summary.chainsVerified) || summary.TerminalState == "incomplete" {
-			q.update(item.ID, "incomplete", id, chainNotice)
+			notice := summary.chainGap
+			if err != nil || notice == "" {
+				notice = chainUnavailable
+			}
+			q.update(item.ID, "incomplete", id, notice)
 			return
 		}
 	}

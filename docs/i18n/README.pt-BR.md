@@ -1,4 +1,4 @@
-> A revisão entre projetos mostra a cadeia de chamadas e os autores do repositório de origem. Na interface web, você pode trocar de modelo, atualizar chaves e configurar repositórios compartilhados. [`2.1.5-upstream.1.14.14`](../release-notes-2.1.5-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
+> Corrigido o erro forbidden ao salvar as configurações compartilhadas. A interface usa o modelo e a autenticação Git do servidor e exibe os repositórios existentes e seus diretórios. [`2.1.7-upstream.1.14.14`](../release-notes-2.1.7-upstream.1.14.14.md) · `npm install -g open-code-review-enhanced@upstream`
 >
 > Envie as branches `feature/order` e `main` para cada repositório. Em `/submit`, informe o par de branches uma vez e selecione os projetos. Um projeto segue o fluxo habitual. Vários projetos compartilham uma sessão.
 

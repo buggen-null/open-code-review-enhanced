@@ -86,6 +86,27 @@ type ResolveOptions struct {
 	Model           string
 	Context         context.Context
 	EnvironmentOnly bool
+	preview         bool
+}
+
+// EndpointPreview omits credentials, request options and potentially sensitive URL paths.
+type EndpointPreview struct {
+	Model, Protocol, Origin, Source string
+	HasKey                          bool
+}
+
+// PreviewEndpoint follows the review resolver without running credential commands
+// or contacting an account service. Resolution errors may contain private data.
+func PreviewEndpoint(configPath string) *EndpointPreview {
+	ep, err := ResolveEndpointWithOptions(configPath, ResolveOptions{preview: true})
+	if err != nil {
+		return nil
+	}
+	info := &EndpointPreview{Model: ep.Model, Protocol: ep.Protocol, Source: ep.Source, HasKey: ep.Token != "" && !ep.AmbientAuth}
+	if u, err := neturl.Parse(ep.URL); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != "" {
+		info.Origin = u.Scheme + "://" + u.Host
+	}
+	return info
 }
 
 // ResolveEndpoint resolves an endpoint without per-run overrides.
@@ -160,7 +181,8 @@ func ResolveEndpointWithOptions(configPath string, opts ResolveOptions) (Resolve
 		// An ambient-auth endpoint is complete without a URL or token: the
 		// transport supplies both. Everything else still needs all three.
 		complete := ep.Model != "" && (ep.AmbientAuth || (ep.URL != "" && ep.Token != ""))
-		if ok && complete {
+		// A preview can defer fetching a key or choosing a live catalog model.
+		if ok && (complete || opts.preview) {
 			return finalizeResolvedEndpoint(strategy.name, ep, env), nil
 		}
 	}
@@ -406,14 +428,15 @@ func tryOCRConfig(path string, opts ResolveOptions) (ResolvedEndpoint, bool, err
 		cfg.Provider = opts.Provider
 	}
 	if cfg.Provider != "" {
-		return tryProviderConfig(cfg, opts.Model, opts.Context)
+		return tryProviderConfig(cfg, opts)
 	}
 
-	return tryLegacyLlmConfig(cfg, opts.Model)
+	return tryLegacyLlmConfig(cfg, opts)
 }
 
 // tryProviderConfig resolves an endpoint from the provider-based configuration.
-func tryProviderConfig(cfg configFile, modelOverride string, callerContext context.Context) (ResolvedEndpoint, bool, error) {
+func tryProviderConfig(cfg configFile, opts ResolveOptions) (ResolvedEndpoint, bool, error) {
+	modelOverride := opts.Model
 	preset, isPreset := LookupProvider(cfg.Provider)
 
 	var entry providerEntryConfig
@@ -424,7 +447,7 @@ func tryProviderConfig(cfg configFile, modelOverride string, callerContext conte
 		entry, ok = cfg.CustomProviders[cfg.Provider]
 	}
 	if isPreset && preset.Name == "chatgpt" && ok {
-		return resolveChatGPT(cfg, entry, modelOverride, callerContext)
+		return resolveChatGPT(cfg, entry, opts)
 	}
 	if !ok {
 		section := "providers"
@@ -458,7 +481,7 @@ func tryProviderConfig(cfg configFile, modelOverride string, callerContext conte
 	case apiKey != "":
 		// Static api_key always wins. Warn (don't error) if a command is also set,
 		// so a config that keeps api_key_cmd as a deliberate fallback still works.
-		if apiKeyCmd != "" {
+		if apiKeyCmd != "" && !opts.preview {
 			fmt.Fprintf(os.Stderr, "[ocr] WARNING: provider %q has both api_key and api_key_cmd set; using the static api_key\n", cfg.Provider)
 		}
 	case apiKeyCmd == "" && isPreset && preset.EnvVar != "":
@@ -612,7 +635,7 @@ func tryProviderConfig(cfg configFile, modelOverride string, callerContext conte
 	// signed, so the command's output would be discarded, and running it anyway
 	// means a real 1Password / Touch ID prompt for a value nothing consumes.
 	// For everyone else a failing command is a hard error.
-	if apiKey == "" && apiKeyCmd != "" && !ambientAuth {
+	if apiKey == "" && apiKeyCmd != "" && !ambientAuth && !opts.preview {
 		resolved, err := resolveKeyCmd(apiKeyCmd, fmt.Sprintf("api_key_cmd for provider %q", cfg.Provider))
 		if err != nil {
 			return ResolvedEndpoint{}, false, err
@@ -639,10 +662,10 @@ func tryProviderConfig(cfg configFile, modelOverride string, callerContext conte
 }
 
 // tryLegacyLlmConfig resolves an endpoint from the legacy llm config block.
-func tryLegacyLlmConfig(cfg configFile, modelOverride string) (ResolvedEndpoint, bool, error) {
+func tryLegacyLlmConfig(cfg configFile, opts ResolveOptions) (ResolvedEndpoint, bool, error) {
 	model := cfg.Llm.Model
-	if modelOverride != "" {
-		model = modelOverride
+	if opts.Model != "" {
+		model = opts.Model
 	}
 	// Fall through to later strategies when the legacy block is incomplete. This
 	// includes the case where neither auth_token nor auth_token_cmd is set — and,
@@ -665,7 +688,7 @@ func tryLegacyLlmConfig(cfg configFile, modelOverride string) (ResolvedEndpoint,
 	}
 	// Static auth_token always wins; warn if a command is also set. The command
 	// itself runs only just before returning, after the validation below.
-	if token != "" && tokenCmd != "" {
+	if token != "" && tokenCmd != "" && !opts.preview {
 		fmt.Fprintln(os.Stderr, "[ocr] WARNING: llm config has both auth_token and auth_token_cmd set; using the static auth_token")
 	}
 
@@ -718,7 +741,7 @@ func tryLegacyLlmConfig(cfg configFile, modelOverride string) (ResolvedEndpoint,
 	// an otherwise-complete block whose auth_token_cmd is set (guaranteed by the
 	// incompleteness check above), so a failing command is a hard error and an
 	// incomplete or invalid block never prompts for a credential.
-	if token == "" {
+	if token == "" && !opts.preview {
 		resolved, err := resolveKeyCmd(tokenCmd, "auth_token_cmd for llm config")
 		if err != nil {
 			return ResolvedEndpoint{}, false, err

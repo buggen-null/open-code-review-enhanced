@@ -44,13 +44,14 @@ Copyright 2026 alibaba/open-code-review Contributors
     <div class="form-grid model-choice">
       <label>本次审核模型<select name="profile_id">
         {{if .MissingProfile}}<option value="missing" selected>请重新选择模型</option>{{end}}
-        {{if .ServerDefault}}<option value="server">服务器默认模型</option>{{end}}
+        {{if .ServerDefault}}<option value="server">服务器默认模型{{with .ServerModel}} · {{.}}{{end}}</option>{{end}}
         {{range $id, $label := .Profiles}}<option value="{{$id}}" data-i18n-skip{{if eq $.ProfileID $id}} selected{{end}}>{{$label}}</option>{{end}}
       </select></label>
       {{if .MissingProfile}}<p role="alert" class="form-help status-failed">模型配置已变更或删除，请刷新页面并重新选择模型。</p>{{else}}<p class="form-help">切换只对本次审核生效，不会修改公共设置。</p>{{end}}
     </div>
     {{else}}
     <input type="hidden" name="profile_id" value="server">
+    {{with .ServerModel}}<p class="form-help">服务器默认模型 · <strong data-i18n-skip>{{.}}</strong></p>{{end}}
     {{end}}
     <div class="form-grid">
       <label>提交人<input name="submitted_by" type="text" value="{{.SubmittedBy}}" autocomplete="name" placeholder="联合评审可选"></label>

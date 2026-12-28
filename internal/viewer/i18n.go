@@ -5,10 +5,14 @@ package viewer
 
 import (
 	"errors"
+	"fmt"
 	"strings"
+
+	"github.com/alibaba/open-code-review/internal/session"
 )
 
 var (
+	errSettingsOrigin   = errors.New("无法验证请求来源，设置未保存。请重新打开公共设置页，使用同一地址提交。")
 	errSettingsInput    = errors.New("请检查账号、密钥和模型名称，不能包含换行或非法字符。")
 	errSettingsAdmin    = errors.New("管理口令不正确，请返回设置页重试。")
 	errSettingsWrite    = errors.New("无法读写设置，请检查 OCR_HOME 目录权限。")
@@ -25,6 +29,43 @@ var (
 
 const incompleteLabel = "审核不完整"
 const chainNotice = "调用链证据或文件覆盖不完整，请查看会话中的业务调用链报告。"
+const chainUnavailable = "无法读取调用链报告，请检查会话记录。"
+
+func (r *chainReport) gapNotice(m *session.RunManifest) string {
+	if m == nil {
+		return "缺少审核结果清单，请检查会话是否正常结束。"
+	}
+	var gaps []string
+	if n := len(m.Coverage.Failed); n > 0 {
+		gaps = append(gaps, fmt.Sprintf("审核失败文件 %d · %s", n, truncateText(90, m.Coverage.Failed[0].Path)))
+	}
+	if n := len(m.Coverage.Waived); n > 0 {
+		gaps = append(gaps, fmt.Sprintf("跳过文件 %d · %s", n, truncateText(90, m.Coverage.Waived[0].Path)))
+	}
+	if r.Invalid {
+		gaps = append(gaps, "调用链记录格式异常")
+	}
+	if r.Selected == 0 {
+		gaps = append(gaps, "没有入选的改动文件，请检查分支和排除规则。")
+	} else {
+		if r.Unverified > 0 {
+			gaps = append(gaps, fmt.Sprintf("未验证链路 %d", r.Unverified))
+		}
+		if len(r.MissingProjects) > 0 {
+			gaps = append(gaps, "缺少证据的项目 "+truncateText(100, strings.Join(r.MissingProjects, ", ")))
+		}
+		if len(r.Missing) > 0 {
+			gaps = append(gaps, fmt.Sprintf("缺少证据的文件 %d/%d · %s", len(r.Missing), r.Selected, truncateText(90, r.Missing[0])))
+		}
+		if !r.CrossProject {
+			gaps = append(gaps, "缺少跨项目调用证据，无法确认上下游是否一致。")
+		}
+	}
+	if len(gaps) == 0 {
+		gaps = append(gaps, "文件审核未完成")
+	}
+	return strings.Join(gaps, " · ")
+}
 
 func chainLabel(k string) string {
 	switch k {
